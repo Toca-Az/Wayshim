@@ -78,13 +78,11 @@ final class WayshimHostClient {
     private static final Object lock = new Object();
     private static IBinder hostBinder;
     private static long currentHostGeneration = 0L;
-    private static volatile long activeCallbackGeneration = 0L;
     private static Process hostProcess;
     private static long lastFailureElapsedMs = 0L;
     private static boolean prewarming = false;
     private static volatile HostDeathListener deathListener;
     private static final Map<SessionKey, CallbackTargets> callbackMap = new HashMap<>();
-    private static final ClientBinder clientBinder = new ClientBinder();
 
     private WayshimHostClient() {}
 
@@ -104,11 +102,34 @@ final class WayshimHostClient {
         }
     }
 
+    static boolean isHostAlive() {
+        synchronized (lock) {
+            return hostBinder != null && hostBinder.isBinderAlive();
+        }
+    }
+
+    static boolean isInCooldown() {
+        synchronized (lock) {
+            return lastFailureElapsedMs != 0L
+                    && (SystemClock.elapsedRealtime() - lastFailureElapsedMs) < RETRY_COOLDOWN_MS;
+        }
+    }
+
     static void prewarmAsync(Context context) {
-        if (context == null) return;
+        prewarmAsync(context, null);
+    }
+
+    static void prewarmAsync(Context context, Runnable onFinished) {
+        if (context == null) {
+            if (onFinished != null) onFinished.run();
+            return;
+        }
         final Context appCtx = context.getApplicationContext();
         synchronized (lock) {
             if ((hostBinder != null && hostBinder.isBinderAlive()) || prewarming) {
+                if (hostBinder != null && hostBinder.isBinderAlive() && onFinished != null) {
+                    onFinished.run();
+                }
                 return;
             }
             prewarming = true;
@@ -119,6 +140,9 @@ final class WayshimHostClient {
             } finally {
                 synchronized (lock) {
                     prewarming = false;
+                }
+                if (onFinished != null) {
+                    onFinished.run();
                 }
             }
         }, "WayshimHostPrewarm");
@@ -205,7 +229,9 @@ final class WayshimHostClient {
         String authority = appContext.getPackageName() + ".host_bridge";
         String token = UUID.randomUUID().toString();
 
-        CompletableFuture<IBinder> future = WayshimHostProvider.expectHost(token, clientBinder);
+        final long generation = currentHostGeneration + 1L;
+        CompletableFuture<IBinder> future =
+                WayshimHostProvider.expectHost(token, new ClientBinder(generation));
         String cmd = "export LD_LIBRARY_PATH='" + shellEscape(libDir) + "'; "
                 + "export CLASSPATH='" + shellEscape(apkPath) + "'; "
                 + "exec /system/bin/app_process /system/bin "
@@ -218,7 +244,6 @@ final class WayshimHostClient {
             Process proc = new ProcessBuilder("su", "-c", cmd).start();
             hostProcess = proc;
             IBinder binder = future.get(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            final long generation = currentHostGeneration + 1L;
             binder.linkToDeath(() -> {
                 Log.w(TAG, "WayshimRootHost died (gen=" + generation + ")");
                 synchronized (lock) {
@@ -226,15 +251,11 @@ final class WayshimHostClient {
                         hostBinder = null;
                         hostProcess = null;
                     }
-                    if (activeCallbackGeneration == generation) {
-                        activeCallbackGeneration = 0L;
-                    }
                 }
                 notifyAllHostDied(generation);
             }, 0);
             hostBinder = binder;
             currentHostGeneration = generation;
-            activeCallbackGeneration = generation;
             Log.i(TAG, "Connected to WayshimRootHost via su Binder (gen=" + generation + ")");
             return new HostConnection(binder, generation);
         } catch (Throwable t) {
@@ -284,6 +305,12 @@ final class WayshimHostClient {
     }
 
     private static final class ClientBinder extends Binder {
+        private final long generation;
+
+        ClientBinder(long generation) {
+            this.generation = generation;
+        }
+
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             if (code == INTERFACE_TRANSACTION) {
@@ -292,7 +319,6 @@ final class WayshimHostClient {
             }
             data.enforceInterface(WayshimHostBridge.CLIENT_DESCRIPTOR);
             long sessionId = data.readLong();
-            long generation = activeCallbackGeneration;
             CallbackTargets targets;
             synchronized (callbackMap) {
                 targets = callbackMap.get(new SessionKey(generation, sessionId));

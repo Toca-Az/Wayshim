@@ -82,6 +82,7 @@ public final class DisplaySessionService extends Service {
     private AppSettingsStore settingsStore;
     private final HostRecoveryPolicy hostRecoveryPolicy = new HostRecoveryPolicy();
     private volatile boolean hostRecoveryPending = false;
+    private volatile boolean hostWarmingUp = false;
     private Runnable pendingHostRecovery;
     private final WayshimHostClient.HostDeathListener hostDeathListener =
             () -> mainHandler.post(this::recoverFromHostDeath);
@@ -105,12 +106,29 @@ public final class DisplaySessionService extends Service {
         settingsStore = new AppSettingsStore(this);
         settingsStore.registerListener(prefListener);
         WayshimHostClient.setHostDeathListener(hostDeathListener);
-        Native.initHostContext(getApplicationContext(), settingsStore.isUseRoot());
+        boolean useRoot = settingsStore.isUseRoot();
+        if (useRoot && !WayshimHostClient.isHostAlive() && !WayshimHostClient.isInCooldown()) {
+            hostWarmingUp = true;
+            Native.initHostContext(getApplicationContext(), true,
+                    () -> mainHandler.post(this::onHostPrewarmComplete));
+        } else {
+            Native.initHostContext(getApplicationContext(), useRoot);
+        }
         startContainersObserver();
     }
 
+    private void onHostPrewarmComplete() {
+        if (!hostWarmingUp) {
+            return;
+        }
+        hostWarmingUp = false;
+        if (!hostRecoveryPending) {
+            syncConfiguredSessions();
+        }
+    }
+
     public boolean isHostRecoveryPending() {
-        return hostRecoveryPending;
+        return hostRecoveryPending || hostWarmingUp;
     }
 
     private void cancelPendingHostRecovery() {
@@ -164,7 +182,9 @@ public final class DisplaySessionService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         promoteToForeground();
-        syncConfiguredSessions();
+        if (!isHostRecoveryPending()) {
+            syncConfiguredSessions();
+        }
         return binder;
     }
 
@@ -181,7 +201,9 @@ public final class DisplaySessionService extends Service {
                 return START_NOT_STICKY;
             }
         }
-        syncConfiguredSessions();
+        if (!isHostRecoveryPending()) {
+            syncConfiguredSessions();
+        }
         return START_STICKY;
     }
 

@@ -76,11 +76,17 @@ public final class Native {
     }
 
     static void initHostContext(Context context, boolean enableRootHost) {
+        initHostContext(context, enableRootHost, null);
+    }
+
+    static void initHostContext(Context context, boolean enableRootHost, Runnable onHostReady) {
         Context app = context != null ? context.getApplicationContext() : null;
         appContext = app;
         rootHostEnabled = enableRootHost;
         if (!inHostProcess && enableRootHost && app != null) {
-            WayshimHostClient.prewarmAsync(app);
+            WayshimHostClient.prewarmAsync(app, onHostReady);
+        } else if (onHostReady != null) {
+            onHostReady.run();
         }
     }
 

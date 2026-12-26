@@ -28,7 +28,7 @@ static int cam_pack_frame(int cam, int slot,
                           const uint8_t *v, int vRow, int vPix,
                           int w, int h)
 {
-    if (!y || !u || !v)
+    if (!y || !u || !v || !g_cam.shm_ptr[cam])
         return CAM_FMT_I420;
     uint8_t *dst = g_cam.shm_ptr[cam] + (size_t)slot * g_cam.slot_bytes[cam];
     size_t ySize = (size_t)w * h;
@@ -112,7 +112,7 @@ static void on_frame_available(void *context, AImageReader *reader)
     AImage_getPlanePixelStride(image, 2, &vPix);
     (void)yPix; (void)yLen; (void)uLen; (void)vLen;
 
-    if (yData && uData && vData) {
+    if (yData && uData && vData && g_cam.shm_ptr[cam]) {
         int slot = g_cam.cur_slot[cam];
 
         /* Wait for every reader of the previous frame in this slot to finish. Bounded

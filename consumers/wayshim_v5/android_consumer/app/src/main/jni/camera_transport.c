@@ -110,6 +110,10 @@ static void client_start_record(struct camera_client *c, int cam, int w, int h)
 {
     if (cam < 0 || cam >= g_cam.num_cameras)
         return;
+    if (g_cam.shm_fd[cam] < 0 || !g_cam.shm_ptr[cam]) {
+        LOGE("ctrl: START_RECORD cam=%d rejected (shared shm unavailable)", cam);
+        return;
+    }
     bool first = false;
     pthread_mutex_lock(&g_cam.clients_lock);
     if (!c->recording[cam]) {
@@ -206,6 +210,10 @@ static void stream_handle_msg(struct camera_client *c, int cam, const struct cam
 {
     switch (m->type) {
     case CAM_STREAM_GET_SHM:
+        if (g_cam.shm_fd[cam] < 0) {
+            LOGE("stream cam=%d: shm_fd unavailable", cam);
+            break;
+        }
         /* Every recorder of this camera is handed the SAME shared region. */
         send_stream(c->stream_local[cam], CAM_STREAM_SHM_OFFER, 0, 0,
                     (uint32_t)g_cam.slot_bytes[cam], 0, g_cam.shm_fd[cam]);
@@ -239,6 +247,11 @@ static void cam_accept_standalone_clients(int lfd)
             if (errno == EINTR)
                 continue;
             break;
+        }
+        if (!is_peer_uid_allowed(peer)) {
+            LOGE("standalone camera rejected unauthorized peer");
+            close(peer);
+            continue;
         }
         struct camera_client *c = camera_client_create_ex(NULL, true);
         if (!c) {

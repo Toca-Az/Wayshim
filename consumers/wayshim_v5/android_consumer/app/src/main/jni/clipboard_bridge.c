@@ -303,6 +303,11 @@ static void on_clip_listen_event(int fd, uint32_t mask, void *userdata)
     int cfd = accept4(fd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
     if (cfd < 0)
         return;
+    if (!is_peer_uid_allowed(cfd)) {
+        LOGE("clipboard bridge rejected unauthorized peer");
+        close(cfd);
+        return;
+    }
 
     disconnect_client(b);
     pthread_mutex_lock(&b->tx_lock);

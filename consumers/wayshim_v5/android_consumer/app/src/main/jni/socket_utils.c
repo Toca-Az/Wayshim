@@ -71,3 +71,14 @@ int open_unix_listener(const char *path, int sock_type, const char *log_tag)
     }
     return fd;
 }
+
+bool is_peer_uid_allowed(int fd)
+{
+    if (fd < 0)
+        return false;
+    struct ucred cred;
+    socklen_t len = sizeof(cred);
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &len) != 0)
+        return false;
+    return cred.uid == 0 || cred.uid == 1000 || cred.uid == getuid();
+}

@@ -352,6 +352,7 @@ void VkRenderer::Impl::recover_unsignaled_fence(size_t cur) noexcept {
     if (device == VK_NULL_HANDLE || cur >= fences.size()) {
         return;
     }
+    (void)vkDeviceWaitIdle(device);
     if (fences[cur] != VK_NULL_HANDLE) {
         vkDestroyFence(device, fences[cur], nullptr);
         fences[cur] = VK_NULL_HANDLE;
@@ -360,6 +361,14 @@ void VkRenderer::Impl::recover_unsignaled_fence(size_t cur) noexcept {
     fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
     (void)vkCreateFence(device, &fence_info, nullptr, &fences[cur]);
+
+    if (img_avail_sems[cur] != VK_NULL_HANDLE) {
+        vkDestroySemaphore(device, img_avail_sems[cur], nullptr);
+        img_avail_sems[cur] = VK_NULL_HANDLE;
+    }
+    VkSemaphoreCreateInfo sem_info{};
+    sem_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    (void)vkCreateSemaphore(device, &sem_info, nullptr, &img_avail_sems[cur]);
 }
 
 void VkRenderer::Impl::export_release_fence_if_supported(size_t idx, UniqueFd& out_release_fence) noexcept {

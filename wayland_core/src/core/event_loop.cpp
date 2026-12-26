@@ -555,6 +555,13 @@ int on_alloc_listen_event(int listen_fd, uint32_t /*mask*/, void* data) noexcept
         (void)wc::UniqueFd::configure_fd(cfd, true);
         wc::UniqueFd owned_cfd(cfd);
 
+        struct ucred cred{};
+        socklen_t cred_len = sizeof(cred);
+        if (::getsockopt(owned_cfd.get(), SOL_SOCKET, SO_PEERCRED, &cred, &cred_len) != 0 ||
+            (cred.uid != 0U && cred.uid != 1000U && cred.uid != ::getuid())) {
+            continue;
+        }
+
         uint64_t peek_val = 0;
         ssize_t pn = ::recv(owned_cfd.get(), &peek_val, sizeof(peek_val),
                             MSG_PEEK | MSG_DONTWAIT);
@@ -1498,6 +1505,23 @@ WC_EXPORT void wc_unwatch_fd(wc_core_t* core, wc_fd_watch_t* watch) {
         core->lifecycle_state.load(std::memory_order_acquire);
     if (state == wc::CoreLifecycleState::kCreated ||
         state == wc::CoreLifecycleState::kStopped) {
+        detach_fd_watch(core, watch);
+        return;
+    }
+    if (state == wc::CoreLifecycleState::kStopping) {
+        if (core->loop_thread.joinable()) {
+            core->stop_in_progress = true;
+            std::thread thread_to_join = std::move(core->loop_thread);
+            life_lock.unlock();
+            thread_to_join.join();
+            life_lock.lock();
+            core->loop_thread_id.store(std::thread::id{}, std::memory_order_release);
+            core->running.store(false, std::memory_order_release);
+            core->lifecycle_state.store(wc::CoreLifecycleState::kStopped,
+                                        std::memory_order_release);
+            core->stop_in_progress = false;
+            core->lifecycle_cv.notify_all();
+        }
         detach_fd_watch(core, watch);
         return;
     }

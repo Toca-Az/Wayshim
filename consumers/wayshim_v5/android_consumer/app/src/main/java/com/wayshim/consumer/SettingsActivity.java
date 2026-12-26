@@ -670,12 +670,13 @@ public class SettingsActivity extends Activity {
         secondaryBtn.setVisibility(View.VISIBLE);
         secondaryBtn.setText(ignoringBattery ? R.string.keepalive_btn_app_details : R.string.keepalive_btn_battery);
 
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setView(dialogView)
-                .setOnCancelListener(d -> {
-                    if (onDone != null) onDone.run();
-                })
-                .create();
+        android.app.Dialog dialog = new android.app.Dialog(activity);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dialogView.setBackground(null);
+        dialog.setContentView(dialogView);
+        dialog.setOnCancelListener(d -> {
+            if (onDone != null) onDone.run();
+        });
 
         primaryBtn.setOnClickListener(v -> {
             dialog.dismiss();
@@ -694,8 +695,15 @@ public class SettingsActivity extends Activity {
             }
         });
         dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(R.drawable.bg_editorial_popup);
+        android.view.Window win = dialog.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawableResource(R.drawable.bg_editorial_popup);
+            win.setElevation(0f);
+            win.getDecorView().setElevation(0f);
+            int maxW = EditorialUi.dp(activity, 460);
+            int availW = activity.getResources().getDisplayMetrics().widthPixels
+                    - EditorialUi.dp(activity, 32);
+            win.setLayout(Math.min(maxW, availW), ViewGroup.LayoutParams.WRAP_CONTENT);
         }
     }
 

@@ -37,8 +37,7 @@ final class MainActivityOverlayHelper {
         CapturedPointerController getPointerController();
         KeyInputDispatcher getKeyDispatcher();
         GrabbedTouchRouter getGrabbedTouchRouter();
-        MainActivityLayoutHelper getLayoutHelper();
-        boolean isSurfaceReady();
+        DisplayViewport getViewport();
         void relayout();
         boolean onActivityTouchEvent(MotionEvent event);
         boolean onActivityGenericMotionEvent(MotionEvent event);
@@ -148,6 +147,7 @@ final class MainActivityOverlayHelper {
 
         mRoot = root;
         mDensity = act.getResources().getDisplayMetrics().density;
+        host.getViewport().attach(root, mSurfaceView);
 
         attachHudOverlay(act, root);
         attachVirtualKeyboard(act, root);
@@ -165,7 +165,7 @@ final class MainActivityOverlayHelper {
             if (newW != oldW || newH != oldH) {
                 host.relayout();
                 DisplaySessionController sessionController = host.getSessionController();
-                if (host.isSurfaceReady() && host.getNative() != null
+                if (host.getViewport().isSurfaceReady() && host.getNative() != null
                         && mSurfaceView != null && sessionController != null) {
                     v.post(sessionController::syncScreenSizeToSurface);
                 }
@@ -229,7 +229,7 @@ final class MainActivityOverlayHelper {
                 if (mRoot != null) host.relayout();
             }
             @Override public boolean isNativeReady() {
-                return host.getNative() != null && host.isSurfaceReady();
+                return host.getNative() != null && host.getViewport().isSurfaceReady();
             }
             @Override public void onEditModeExited() {}
         });
@@ -271,21 +271,11 @@ final class MainActivityOverlayHelper {
             }
             @Override
             public void onClipboardPush() {
-                Clipboard cb = host.getClipboard();
-                if (cb != null && cb.forcePushClipboard()) {
-                    EditorialUi.showToast(act, R.string.hud_clip_pushed);
-                } else {
-                    EditorialUi.showToast(act, R.string.hud_clip_empty);
-                }
+                Clipboard.pushWithFeedback(act, host.getClipboard());
             }
             @Override
             public void onClipboardPull() {
-                Clipboard cb = host.getClipboard();
-                if (cb != null && cb.applyRemoteClipboard()) {
-                    EditorialUi.showToast(act, R.string.hud_clip_pulled);
-                } else {
-                    EditorialUi.showToast(act, R.string.hud_clip_remote_empty);
-                }
+                Clipboard.pullWithFeedback(act, host.getClipboard());
             }
         });
         // Add to root with no gravity - we will position manually.
@@ -297,7 +287,30 @@ final class MainActivityOverlayHelper {
     }
 
     void positionVirtualKeyboard() {
-        host.getLayoutHelper().positionVirtualKeyboard(mVirtualKeyboardView, mRoot, mDensity);
+        VirtualKeyboardView vk = mVirtualKeyboardView;
+        FrameLayout root = mRoot;
+        if (vk == null || root == null) return;
+        if (!vk.applyContainerLayoutParams()) {
+            if (!vk.isSplitArcMode() && vk.getVisibility() == View.VISIBLE) {
+                vk.post(this::positionVirtualKeyboard);
+            }
+            return;
+        }
+
+        int w = vk.getMeasuredWidth();
+        int h = vk.getMeasuredHeight();
+        int parentW = root.getWidth();
+        int parentH = root.getHeight();
+        if (w <= 0 || h <= 0 || parentW <= 0 || parentH <= 0) {
+            if (vk.getVisibility() == View.VISIBLE) {
+                vk.post(this::positionVirtualKeyboard);
+            }
+            return;
+        }
+        float x = Math.max(0, Math.min((parentW - w) / 2f, parentW - w));
+        float y = Math.max(0, Math.min(parentH - h - Math.round(50 * mDensity), parentH - h));
+        vk.setTranslationX(x);
+        vk.setTranslationY(y);
     }
 
     void refreshHudOverlay() {
@@ -311,8 +324,6 @@ final class MainActivityOverlayHelper {
         if (mHudOverlay == null) return;
         boolean keyboardUp = mVirtualKeyboardView != null
                 && mVirtualKeyboardView.getVisibility() == View.VISIBLE;
-        DisplaySessionController sessionController = host.getSessionController();
-        if (sessionController != null) sessionController.switchSessionIfNeeded();
         boolean wantHud = host.getSettingsStore().isUseHudOverlay();
         mHudOverlay.setLayer(keyboardUp
                 ? HudOverlayView.LAYER_KEYBOARD
@@ -450,8 +461,6 @@ final class MainActivityOverlayHelper {
         if (act.isFinishing() || act.isDestroyed()) {
             return;
         }
-        DisplaySessionController sessionController = host.getSessionController();
-        if (sessionController != null) sessionController.switchSessionIfNeeded();
         AppSettingsStore settingsStore = host.getSettingsStore();
         if (settingsStore.isKeepaliveGuideShown()) {
             return;

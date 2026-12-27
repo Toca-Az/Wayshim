@@ -172,22 +172,17 @@ public final class HudEditorActivity extends Activity {
     /** Split-arc keyboards fill the screen; floating ones sit at their saved spot. */
     private void positionKeyboard() {
         if (mKeyboard == null) return;
-        mKeyboard.updateScreenSize();
-        ViewGroup.LayoutParams lp = mKeyboard.getLayoutParams();
-        if (lp == null) return;
-        if (mKeyboard.isSplitArcMode()) {
-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-            mKeyboard.setLayoutParams(lp);
-            mKeyboard.setTranslationX(0f);
-            mKeyboard.setTranslationY(0f);
-        } else {
-            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            mKeyboard.setLayoutParams(lp);
+        if (!mKeyboard.applyContainerLayoutParams() && !mKeyboard.isSplitArcMode()) {
             mKeyboard.post(() -> {
-                if (mKeyboard != null && mKeyboard.getVisibility() == View.VISIBLE)
+                if (mKeyboard != null && mKeyboard.getVisibility() == View.VISIBLE) {
                     mKeyboard.setInitialPosition();
+                }
+            });
+        } else if (!mKeyboard.isSplitArcMode()) {
+            mKeyboard.post(() -> {
+                if (mKeyboard != null && mKeyboard.getVisibility() == View.VISIBLE) {
+                    mKeyboard.setInitialPosition();
+                }
             });
         }
     }

@@ -222,6 +222,36 @@ public class VirtualKeyboardView extends View {
         return mIsSplitArcMode;
     }
 
+    /**
+     * Configures {@code MATCH_PARENT} for split-arc mode or {@code WRAP_CONTENT}
+     * for floating portrait mode, returning {@code true} if the view is ready
+     * for final translation placement.
+     */
+    boolean applyContainerLayoutParams() {
+        updateScreenSize();
+        ViewGroup.LayoutParams lp = getLayoutParams();
+        if (lp == null) return false;
+        if (mIsSplitArcMode) {
+            if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT
+                    || lp.height != ViewGroup.LayoutParams.MATCH_PARENT) {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                setLayoutParams(lp);
+            }
+            setTranslationX(0f);
+            setTranslationY(0f);
+            return false;
+        }
+        if (lp.width != ViewGroup.LayoutParams.WRAP_CONTENT
+                || lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            setLayoutParams(lp);
+            return false;
+        }
+        return true;
+    }
+
     public void setSplitDragEnabled(boolean enabled) {
         mSplitDragEnabled = enabled;
         if (!enabled) mSplitDragActive = false;

@@ -54,9 +54,7 @@ public final class HudOverlayView extends FrameLayout {
         // connected. False during editor-only mode when the daemon is offline.
         boolean isNativeReady();
         // Notified when the user finishes HUD edit mode (via [EXIT EDIT] or
-        // back-press). The host can use this to clear transient flags that
-        // were set when the editor was opened, so a stray daemon-down event
-        // fired right after exit does not bounce the user out of the app.
+        // back-press).
         void onEditModeExited();
     }
 

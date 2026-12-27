@@ -583,8 +583,6 @@ struct wc_core {
     std::thread loop_thread{};
     std::atomic<std::thread::id> loop_thread_id{};
     std::atomic<wc::CoreLifecycleState> lifecycle_state{wc::CoreLifecycleState::kCreated};
-    std::atomic<bool> running{false};
-    std::atomic<bool> stop_requested{false};
     std::vector<wc_fd_watch_t*> fd_watches{};
 
     wc::VkRenderer renderer{};

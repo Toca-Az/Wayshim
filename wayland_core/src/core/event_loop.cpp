@@ -267,7 +267,8 @@ void on_client_destroy(wl_listener* listener, void* /*data*/) noexcept {
 
     if (core->config.callbacks.on_client_disconnected != nullptr) {
         wc_disconnect_reason_t reason =
-            core->stop_requested.load(std::memory_order_acquire)
+            (core->lifecycle_state.load(std::memory_order_acquire) !=
+             wc::CoreLifecycleState::kRunning)
                 ? WC_DISCONNECT_SERVER_STOP
                 : WC_DISCONNECT_EOF;
         core->config.callbacks.on_client_disconnected(
@@ -401,7 +402,10 @@ void process_commands(wc_core* core) noexcept {
                 break;
             }
             case wc::CoreCommandType::kStop: {
-                core->stop_requested.store(true, std::memory_order_release);
+                wc::CoreLifecycleState expected = wc::CoreLifecycleState::kRunning;
+                (void)core->lifecycle_state.compare_exchange_strong(
+                    expected, wc::CoreLifecycleState::kStopping,
+                    std::memory_order_acq_rel);
                 break;
             }
             case wc::CoreCommandType::kWatchFd: {
@@ -665,7 +669,8 @@ void cancel_command(wc_core* core, wc::CoreCommand& cmd) noexcept {
 
 void event_loop_thread_main(wc_core* core) noexcept {
     core->loop_thread_id.store(std::this_thread::get_id(), std::memory_order_release);
-    while (!core->stop_requested.load(std::memory_order_acquire)) {
+    while (core->lifecycle_state.load(std::memory_order_acquire) ==
+           wc::CoreLifecycleState::kRunning) {
         wl_display_flush_clients(core->display);
         int rc = wl_event_loop_dispatch(core->loop, -1);
         if (rc < 0 && errno != EINTR) {
@@ -680,8 +685,6 @@ void event_loop_thread_main(wc_core* core) noexcept {
 
     {
         std::lock_guard<std::mutex> lock(core->cmd_push_mtx);
-        core->stop_requested.store(true, std::memory_order_release);
-        core->running.store(false, std::memory_order_release);
         wc::CoreLifecycleState expected = wc::CoreLifecycleState::kRunning;
         (void)core->lifecycle_state.compare_exchange_strong(
             expected, wc::CoreLifecycleState::kStopping,
@@ -699,11 +702,8 @@ wc_status_t push_command(wc_core* core, const wc::CoreCommand& cmd) noexcept {
         return WC_ERR_INVALID_ARG;
     }
     std::lock_guard<std::mutex> lock(core->cmd_push_mtx);
-    const wc::CoreLifecycleState state =
-        core->lifecycle_state.load(std::memory_order_acquire);
-    if (state != wc::CoreLifecycleState::kRunning ||
-        core->stop_requested.load(std::memory_order_acquire) ||
-        !core->running.load(std::memory_order_acquire)) {
+    if (core->lifecycle_state.load(std::memory_order_acquire) !=
+        wc::CoreLifecycleState::kRunning) {
         return WC_ERR_STATE;
     }
     if (!core->cmd_ring.push(cmd)) {
@@ -1092,13 +1092,24 @@ WC_EXPORT wc_status_t wc_start(wc_core_t* core) {
 
     {
         std::lock_guard<std::mutex> push_lock(core->cmd_push_mtx);
-        core->stop_requested.store(false, std::memory_order_release);
-        core->running.store(true, std::memory_order_release);
         core->lifecycle_state.store(wc::CoreLifecycleState::kRunning,
                                     std::memory_order_release);
     }
     core->loop_thread = std::thread(event_loop_thread_main, core);
     return WC_OK;
+}
+
+static void request_stop_locked(wc_core* core) noexcept {
+    std::lock_guard<std::mutex> push_lock(core->cmd_push_mtx);
+    wc::CoreLifecycleState expected = wc::CoreLifecycleState::kRunning;
+    if (core->lifecycle_state.compare_exchange_strong(
+            expected, wc::CoreLifecycleState::kStopping,
+            std::memory_order_acq_rel)) {
+        wc::CoreCommand cmd{};
+        cmd.type = wc::CoreCommandType::kStop;
+        (void)core->cmd_ring.push(cmd);
+    }
+    core->wakeup.notify();
 }
 
 WC_EXPORT void wc_stop(wc_core_t* core) {
@@ -1108,13 +1119,7 @@ WC_EXPORT void wc_stop(wc_core_t* core) {
     const std::thread::id self_id = std::this_thread::get_id();
     if (self_id != std::thread::id{} &&
         self_id == core->loop_thread_id.load(std::memory_order_acquire)) {
-        std::lock_guard<std::mutex> push_lock(core->cmd_push_mtx);
-        if (!core->stop_requested.exchange(true, std::memory_order_acq_rel)) {
-            wc::CoreCommand cmd{};
-            cmd.type = wc::CoreCommandType::kStop;
-            (void)core->cmd_ring.push(cmd);
-        }
-        core->wakeup.notify();
+        request_stop_locked(core);
         return;
     }
 
@@ -1131,20 +1136,9 @@ WC_EXPORT void wc_stop(wc_core_t* core) {
         return;
     }
 
-    {
-        std::lock_guard<std::mutex> push_lock(core->cmd_push_mtx);
-        core->lifecycle_state.store(wc::CoreLifecycleState::kStopping,
-                                    std::memory_order_release);
-        if (!core->stop_requested.exchange(true, std::memory_order_acq_rel)) {
-            wc::CoreCommand cmd{};
-            cmd.type = wc::CoreCommandType::kStop;
-            (void)core->cmd_ring.push(cmd);
-        }
-        core->wakeup.notify();
-    }
+    request_stop_locked(core);
 
     join_loop_thread_locked(core, life_lock);
-    core->running.store(false, std::memory_order_release);
     {
         std::lock_guard<std::mutex> in_lock(core->input_push_mtx);
         core->input_ring.clear();
@@ -1494,7 +1488,6 @@ WC_EXPORT void wc_unwatch_fd(wc_core_t* core, wc_fd_watch_t* watch) {
     if (state == wc::CoreLifecycleState::kStopping) {
         if (core->loop_thread.joinable()) {
             join_loop_thread_locked(core, life_lock);
-            core->running.store(false, std::memory_order_release);
             core->lifecycle_state.store(wc::CoreLifecycleState::kStopped,
                                         std::memory_order_release);
             core->lifecycle_cv.notify_all();

@@ -23,7 +23,8 @@ import java.util.concurrent.TimeUnit;
  * <p>Lazily (or asynchronously via {@link #prewarmAsync(Context)}) spawns
  * {@link WayshimRootHost} via {@code su} + {@code app_process} and waits for the
  * {@link WayshimHostProvider} Binder rendezvous. If {@code su} is unavailable or
- * times out, callers fall back seamlessly to in-process JNI.
+ * times out, {@link Native} creates an inert handle rather than falling back
+ * to in-process JNI.
  */
 final class WayshimHostClient {
     private static final String TAG = "WayshimHostClient";

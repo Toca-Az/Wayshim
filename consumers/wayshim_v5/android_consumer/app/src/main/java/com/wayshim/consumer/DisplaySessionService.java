@@ -173,6 +173,11 @@ public final class DisplaySessionService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         promoteToForeground();
+        if (hostRecoveryPolicy.hasExceededMaxDeaths() && !WayshimHostClient.isHostAlive()) {
+            hostRecoveryPolicy.reset();
+            WayshimHostClient.resetRetryCooldown();
+            Native.initHostContext(getApplicationContext());
+        }
         if (!isHostRecoveryPending()) {
             syncConfiguredSessions();
         }
@@ -223,6 +228,7 @@ public final class DisplaySessionService extends Service {
             entry.nativeHandle.stop();
             entry.nativeHandle.destroy();
         }
+        CameraServices.shutdown();
         foregroundStarted = false;
         super.onDestroy();
     }
@@ -525,6 +531,7 @@ public final class DisplaySessionService extends Service {
             entry.nativeHandle.stop();
             entry.nativeHandle.destroy();
         }
+        CameraServices.shutdown();
         stopForeground(STOP_FOREGROUND_REMOVE);
         foregroundStarted = false;
         stopSelf();

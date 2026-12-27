@@ -60,16 +60,6 @@ public final class Clipboard implements Native.ClipboardCallbacks {
         });
     }
 
-    // Called from native C on connect to send initial clipboard sync.
-    public void nativeClipboardSync() {
-        mainHandler.post(() -> {
-            synchronized (lock) {
-                mLastSentClip = null;
-            }
-            pushClipboard();
-        });
-    }
-
     // Called from native C: true = register clip listener, false = unregister.
     public void nativeClipListening(boolean enable) {
         mainHandler.post(() -> {
@@ -146,5 +136,21 @@ public final class Clipboard implements Native.ClipboardCallbacks {
         if (cm == null) return false;
         cm.setPrimaryClip(ClipData.newPlainText("wayshim", remote));
         return true;
+    }
+
+    static void pushWithFeedback(Context uiContext, Clipboard clipboard) {
+        if (clipboard != null && clipboard.forcePushClipboard()) {
+            EditorialUi.showToast(uiContext, R.string.hud_clip_pushed);
+        } else {
+            EditorialUi.showToast(uiContext, R.string.hud_clip_empty);
+        }
+    }
+
+    static void pullWithFeedback(Context uiContext, Clipboard clipboard) {
+        if (clipboard != null && clipboard.applyRemoteClipboard()) {
+            EditorialUi.showToast(uiContext, R.string.hud_clip_pulled);
+        } else {
+            EditorialUi.showToast(uiContext, R.string.hud_clip_remote_empty);
+        }
     }
 }

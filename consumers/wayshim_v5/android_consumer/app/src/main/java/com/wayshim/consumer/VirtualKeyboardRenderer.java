@@ -191,7 +191,7 @@ final class VirtualKeyboardRenderer {
         }
         if (host.mCornerDismissKey != null) {
             drawSpecialButton(canvas, host.mCornerDismissKey, alpha, slideOffset, cr, theme, density);
-            VirtualKeyboardIcons.drawDismissIcon(canvas, COLOR_PRIMARY,
+            VirtualKeyboardIcons.drawDismissIcon(canvas, iconPaint, COLOR_PRIMARY,
                     host.mCornerDismissKey.rect.centerX(),
                     host.mCornerDismissKey.rect.centerY() + slideOffset, alpha, density);
         }
@@ -246,12 +246,12 @@ final class VirtualKeyboardRenderer {
         float padCx = pad.rect.centerX();
         float padCy = pad.rect.centerY() + slideOffset;
         float padH = pad.rect.height();
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(COLOR_PRIMARY);
-        p.setAlpha(Math.round(0xCC * (alpha / 255f)));
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(2f * density);
-        p.setStrokeCap(Paint.Cap.ROUND);
+        iconPaint.setColor(COLOR_PRIMARY);
+        iconPaint.setAlpha(Math.round(0xCC * (alpha / 255f)));
+        iconPaint.setStyle(Paint.Style.STROKE);
+        iconPaint.setStrokeWidth(2f * density);
+        iconPaint.setStrokeCap(Paint.Cap.ROUND);
+        Paint p = iconPaint;
         float trackH = padH * 0.30f;
         canvas.drawLine(padCx, padCy - trackH, padCx, padCy + trackH, p);
         p.setStrokeWidth(1.6f * density);

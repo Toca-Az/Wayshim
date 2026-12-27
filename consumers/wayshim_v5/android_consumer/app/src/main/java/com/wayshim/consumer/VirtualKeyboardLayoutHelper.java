@@ -331,12 +331,8 @@ final class VirtualKeyboardLayoutHelper {
     private static void addHalfKey(VirtualKeyboardView host, RectF bounds,
                                    VirtualKeyboardKey k, int dx, int dy) {
         if (k == null || k.rect.isEmpty()) return;
-        offsetKey(host, k, dx, idy_fix(dy));
+        offsetKey(host, k, dx, dy);
         unionRect(bounds, k.rect);
-    }
-
-    private static int idy_fix(int dy) {
-        return dy;
     }
 
     private static void offsetKey(VirtualKeyboardView host, VirtualKeyboardKey k, int dx, int dy) {

@@ -23,39 +23,36 @@ final class VirtualKeyboardIcons {
             drawEnterIcon(canvas, iconPaint, iconColor, cx, cy, size, alpha, density);
             return true;
         } else if ("HIDE".equals(internalLabel)) {
-            drawDismissIcon(canvas, primaryColor, cx, cy, alpha, density);
+            drawDismissIcon(canvas, iconPaint, primaryColor, cx, cy, alpha, density);
             return true;
         }
         return false;
     }
 
-    static void drawDismissIcon(Canvas canvas, int primaryColor,
+    static void drawDismissIcon(Canvas canvas, Paint iconPaint, int primaryColor,
                                 float cx, float cy, int alpha, float density) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(primaryColor);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(2f * density);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeJoin(Paint.Join.ROUND);
-        p.setAlpha(alpha);
+        iconPaint.setColor(primaryColor);
+        iconPaint.setStyle(Paint.Style.STROKE);
+        iconPaint.setStrokeWidth(2f * density);
+        iconPaint.setStrokeCap(Paint.Cap.ROUND);
+        iconPaint.setStrokeJoin(Paint.Join.ROUND);
+        iconPaint.setAlpha(alpha);
 
         float w = 12f * density;
         float h = 4.5f * density;
         float top = cy - h - 8f * density;
         float bottom = cy - 2f * density;
 
-        canvas.drawRoundRect(cx - w, top, cx + w, bottom, 3f * density, 3f * density, p);
-        canvas.drawLine(cx - w * 0.55f, top + 3f * density, cx + w * 0.55f, top + 3f * density, p);
-        canvas.drawLine(cx - 5f * density, cy + 1f * density, cx, cy + 5f * density, p);
-        canvas.drawLine(cx, cy + 5f * density, cx + 5f * density, cy + 1f * density, p);
+        canvas.drawRoundRect(cx - w, top, cx + w, bottom, 3f * density, 3f * density, iconPaint);
+        canvas.drawLine(cx - w * 0.55f, top + 3f * density, cx + w * 0.55f, top + 3f * density, iconPaint);
+        canvas.drawLine(cx - 5f * density, cy + 1f * density, cx, cy + 5f * density, iconPaint);
+        canvas.drawLine(cx, cy + 5f * density, cx + 5f * density, cy + 1f * density, iconPaint);
 
-        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
-        t.setColor(primaryColor);
-        t.setAlpha(alpha);
-        t.setTextAlign(Paint.Align.CENTER);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextSize(8.5f * density);
-        canvas.drawText("HIDE", cx, cy + 15f * density, t);
+        iconPaint.setStyle(Paint.Style.FILL);
+        iconPaint.setTextAlign(Paint.Align.CENTER);
+        iconPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        iconPaint.setTextSize(8.5f * density);
+        canvas.drawText("HIDE", cx, cy + 15f * density, iconPaint);
     }
 
     private static void setupIconPaint(Paint iconPaint, int iconColor, float density, int alpha) {
@@ -79,16 +76,14 @@ final class VirtualKeyboardIcons {
             canvas.drawPath(p, iconPaint);
             canvas.drawLine(cx, cy - 0.45f * s, cx, cy + 0.45f * s, iconPaint);
         } else {
-            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-            fill.setStyle(Paint.Style.FILL);
-            fill.setColor(iconPaint.getColor());
-            fill.setAlpha(alpha);
             p.lineTo(cx + 0.28f * s, cy + 0.35f * s);
             p.lineTo(cx + 0.28f * s, cy + 0.55f * s);
             p.lineTo(cx - 0.28f * s, cy + 0.55f * s);
             p.lineTo(cx - 0.28f * s, cy + 0.35f * s);
             p.close();
-            canvas.drawPath(p, fill);
+            iconPaint.setStyle(Paint.Style.FILL);
+            canvas.drawPath(p, iconPaint);
+            iconPaint.setStyle(Paint.Style.STROKE);
             if (capsState == 2) {
                 canvas.drawLine(cx - 0.55f * s, cy + 0.75f * s,
                         cx + 0.55f * s, cy + 0.75f * s, iconPaint);

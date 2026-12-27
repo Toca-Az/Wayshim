@@ -209,6 +209,8 @@ int camera_service_init(void)
     pthread_mutex_unlock(&s_cam_sock_lock);
     pthread_mutex_init(&g_cam.clients_lock, NULL);
     pthread_cond_init(&g_cam.clients_cond, NULL);
+    pthread_mutex_init(&g_cam.cb_barrier_lock, NULL);
+    pthread_cond_init(&g_cam.cb_barrier_cond, NULL);
     pthread_mutex_init(&g_cam.cap_lock, NULL);
     for (int i = 0; i < MAX_CAMERAS; i++) {
         pthread_mutex_init(&g_cam.slot_lock[i], NULL);
@@ -270,8 +272,23 @@ void camera_service_destroy(void)
     }
     pthread_mutex_unlock(&s_cam_sock_lock);
 
-    for (int i = 0; i < g_cam.num_cameras; i++)
+    pthread_mutex_lock(&g_cam.cb_barrier_lock);
+    atomic_store_explicit(&g_cam.destroying, true, memory_order_release);
+    pthread_mutex_unlock(&g_cam.cb_barrier_lock);
+
+    for (int i = 0; i < g_cam.num_cameras; i++) {
+        pthread_mutex_lock(&g_cam.slot_lock[i]);
+        pthread_cond_broadcast(&g_cam.slot_cond[i]);
+        pthread_mutex_unlock(&g_cam.slot_lock[i]);
         cam_stop_recording(i);
+    }
+
+    /* Zero-polling barrier: wait for any already-entered on_frame_available()
+     * callback to exit before tearing down clients, shm, and slot locks. */
+    pthread_mutex_lock(&g_cam.cb_barrier_lock);
+    while (g_cam.in_flight_callbacks > 0)
+        pthread_cond_wait(&g_cam.cb_barrier_cond, &g_cam.cb_barrier_lock);
+    pthread_mutex_unlock(&g_cam.cb_barrier_lock);
 
     pthread_mutex_lock(&g_cam.clients_lock);
     struct camera_client **all = g_cam.clients;
@@ -296,6 +313,8 @@ void camera_service_destroy(void)
 
     pthread_cond_destroy(&g_cam.clients_cond);
     pthread_mutex_destroy(&g_cam.clients_lock);
+    pthread_cond_destroy(&g_cam.cb_barrier_cond);
+    pthread_mutex_destroy(&g_cam.cb_barrier_lock);
 
     memset(&g_cam, 0, sizeof(g_cam));
     g_cam.listen_fd = -1;

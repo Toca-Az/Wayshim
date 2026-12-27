@@ -985,6 +985,8 @@ bool VkRenderer::Impl::render_frame_dmabuf(const DmabufDesc& buf,
         !direct_match && src->image == VK_NULL_HANDLE) {
         if (!create_device_local_image(src->width, src->height, src->format,
                                               src->image, src->memory)) {
+            recover_unsignaled_fence(cur);
+            swapchain_dirty = true;
             return false;
         }
     }
@@ -1142,6 +1144,7 @@ bool VkRenderer::Impl::render_frame_dmabuf(const DmabufDesc& buf,
 
     if (vkQueueSubmit(queue, 1, &submit_info, fences[cur]) != VK_SUCCESS) {
         recover_unsignaled_fence(cur);
+        swapchain_dirty = true;
         return false;
     }
 
@@ -1200,12 +1203,62 @@ bool VkRenderer::render_shm_frame(const uint8_t* data,
     vkWaitForFences(impl_->device, 1, &impl_->fences[cur], VK_TRUE, UINT64_MAX);
     vkWaitForFences(impl_->device, 1, &impl_->fences[other], VK_TRUE, UINT64_MAX);
 
+    auto stage_shm_pixels = [&](uint32_t& out_w, uint32_t& out_h) noexcept -> bool {
+        out_w = std::min(width, impl_->swapchain_width);
+        out_h = std::min(height, impl_->swapchain_height);
+        if (out_w == 0u || out_h == 0u) {
+            return false;
+        }
+        const VkDeviceSize needed = static_cast<VkDeviceSize>(out_w) * out_h * 4u;
+        if (!impl_->ensure_staging_buffer(needed)) {
+            return false;
+        }
+        void* mapped = nullptr;
+        if (vkMapMemory(impl_->device, impl_->staging_mem, 0, needed, 0, &mapped) != VK_SUCCESS ||
+            mapped == nullptr) {
+            return false;
+        }
+        const bool is_bgra = (format == 0u || format == 1u);
+        const bool force_opaque = (format == 1u);
+        auto* dst_bytes = static_cast<uint8_t*>(mapped);
+        for (uint32_t y = 0; y < out_h; ++y) {
+            const uint8_t* src_row = data + static_cast<size_t>(y) * stride;
+            uint8_t* dst_row = dst_bytes + static_cast<size_t>(y) * out_w * 4u;
+            if (!is_bgra) {
+                std::memcpy(dst_row, src_row, static_cast<size_t>(out_w) * 4u);
+            } else {
+                for (uint32_t x = 0; x < out_w; ++x) {
+                    const uint8_t* s = src_row + static_cast<size_t>(x) * 4u;
+                    uint8_t* d = dst_row + static_cast<size_t>(x) * 4u;
+                    d[0] = s[2];
+                    d[1] = s[1];
+                    d[2] = s[0];
+                    d[3] = force_opaque ? 0xFFu : s[3];
+                }
+            }
+        }
+        vkUnmapMemory(impl_->device, impl_->staging_mem);
+        return true;
+    };
+
+    uint32_t copy_w = 0;
+    uint32_t copy_h = 0;
+    if (!stage_shm_pixels(copy_w, copy_h)) {
+        return false;
+    }
+
     uint32_t img_idx = 0;
     VkResult res = vkAcquireNextImageKHR(impl_->device, impl_->swapchain, UINT64_MAX,
                                          impl_->img_avail_sems[cur], VK_NULL_HANDLE, &img_idx);
     if (res == VK_ERROR_OUT_OF_DATE_KHR) {
         if (!impl_->build_swapchain(impl_->desired_width, impl_->desired_height)) {
             return false;
+        }
+        if (std::min(width, impl_->swapchain_width) != copy_w ||
+            std::min(height, impl_->swapchain_height) != copy_h) {
+            if (!stage_shm_pixels(copy_w, copy_h)) {
+                return false;
+            }
         }
         res = vkAcquireNextImageKHR(impl_->device, impl_->swapchain, UINT64_MAX,
                                     impl_->img_avail_sems[cur], VK_NULL_HANDLE, &img_idx);
@@ -1215,40 +1268,6 @@ bool VkRenderer::render_shm_frame(const uint8_t* data,
         img_idx >= impl_->render_done_sems.size()) {
         return false;
     }
-
-    const uint32_t copy_w = std::min(width, impl_->swapchain_width);
-    const uint32_t copy_h = std::min(height, impl_->swapchain_height);
-    const VkDeviceSize needed = static_cast<VkDeviceSize>(copy_w) * copy_h * 4u;
-
-    if (!impl_->ensure_staging_buffer(needed)) {
-        return false;
-    }
-
-    void* mapped = nullptr;
-    if (vkMapMemory(impl_->device, impl_->staging_mem, 0, needed, 0, &mapped) != VK_SUCCESS ||
-        mapped == nullptr) {
-        return false;
-    }
-    const bool is_bgra = (format == 0u || format == 1u);
-    const bool force_opaque = (format == 1u);
-    auto* dst_bytes = static_cast<uint8_t*>(mapped);
-    for (uint32_t y = 0; y < copy_h; ++y) {
-        const uint8_t* src_row = data + static_cast<size_t>(y) * stride;
-        uint8_t* dst_row = dst_bytes + static_cast<size_t>(y) * copy_w * 4u;
-        if (!is_bgra) {
-            std::memcpy(dst_row, src_row, static_cast<size_t>(copy_w) * 4u);
-        } else {
-            for (uint32_t x = 0; x < copy_w; ++x) {
-                const uint8_t* s = src_row + static_cast<size_t>(x) * 4u;
-                uint8_t* d = dst_row + static_cast<size_t>(x) * 4u;
-                d[0] = s[2];
-                d[1] = s[1];
-                d[2] = s[0];
-                d[3] = force_opaque ? 0xFFu : s[3];
-            }
-        }
-    }
-    vkUnmapMemory(impl_->device, impl_->staging_mem);
 
     vkResetFences(impl_->device, 1, &impl_->fences[cur]);
 
@@ -1294,6 +1313,7 @@ bool VkRenderer::render_shm_frame(const uint8_t* data,
     submit_info.pSignalSemaphores = &impl_->render_done_sems[img_idx];
     if (vkQueueSubmit(impl_->queue, 1, &submit_info, impl_->fences[cur]) != VK_SUCCESS) {
         impl_->recover_unsignaled_fence(cur);
+        impl_->swapchain_dirty = true;
         return false;
     }
 

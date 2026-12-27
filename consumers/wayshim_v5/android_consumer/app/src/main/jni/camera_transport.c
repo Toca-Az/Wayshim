@@ -74,7 +74,7 @@ void cam_release_snapshot(struct camera_client **arr, int n)
     free(arr);
 }
 
-static void send_stream(int sock, uint8_t type, uint8_t slot, uint16_t fmt,
+static bool send_stream(int sock, uint8_t type, uint8_t slot, uint16_t fmt,
                         uint32_t a, uint32_t b, int fd)
 {
     struct cam_stream_msg m = { .type = type, .slot = slot, .fmt = fmt, .a = a, .b = b };
@@ -90,14 +90,17 @@ static void send_stream(int sock, uint8_t type, uint8_t slot, uint16_t fmt,
         c->cmsg_len = CMSG_LEN(sizeof(int));
         memcpy(CMSG_DATA(c), &fd, sizeof(int));
     }
-    if (sendmsg(sock, &msg, MSG_NOSIGNAL | MSG_DONTWAIT) < 0)
+    if (sendmsg(sock, &msg, MSG_NOSIGNAL | MSG_DONTWAIT) < 0) {
         LOGE("stream: send type=%u failed: %s", type, strerror(errno));
+        return false;
+    }
+    return true;
 }
 
-void cam_frame_ready(struct camera_client *c, int cam, int slot, int w, int h, int fmt)
+bool cam_frame_ready(struct camera_client *c, int cam, int slot, int w, int h, int fmt)
 {
-    send_stream(c->stream_local[cam], CAM_STREAM_READY, (uint8_t)slot,
-                (uint16_t)fmt, (uint32_t)w, (uint32_t)h, -1);
+    return send_stream(c->stream_local[cam], CAM_STREAM_READY, (uint8_t)slot,
+                       (uint16_t)fmt, (uint32_t)w, (uint32_t)h, -1);
 }
 
 /* ---------------------------------------------------------------
@@ -116,8 +119,8 @@ static void client_start_record(struct camera_client *c, int cam, int w, int h)
     }
     bool first = false;
     pthread_mutex_lock(&g_cam.clients_lock);
-    if (!c->recording[cam]) {
-        c->recording[cam] = true;
+    if (!atomic_load_explicit(&c->recording[cam], memory_order_relaxed)) {
+        atomic_store_explicit(&c->recording[cam], true, memory_order_release);
         first = (++g_cam.rec_count[cam] == 1);
     }
     pthread_mutex_unlock(&g_cam.clients_lock);
@@ -126,7 +129,11 @@ static void client_start_record(struct camera_client *c, int cam, int w, int h)
         pthread_mutex_lock(&g_cam.slot_lock[cam]);
         g_cam.cur_slot[cam] = 0;
         g_cam.last_sent[cam] = 0;
-        for (int s = 0; s < CAMERA_SLOTS; s++) g_cam.slot_pending[cam][s] = 0;
+        for (int s = 0; s < CAMERA_SLOTS; s++) {
+            g_cam.slot_pending[cam][s] = 0;
+            if (++g_cam.slot_seq[cam][s] == 0)
+                g_cam.slot_seq[cam][s] = 1;
+        }
         pthread_mutex_unlock(&g_cam.slot_lock[cam]);
         cam_start_recording(cam, w, h);   /* on-demand: first recorder opens camera */
     }
@@ -136,13 +143,30 @@ static void client_stop_record(struct camera_client *c, int cam)
 {
     if (cam < 0 || cam >= g_cam.num_cameras)
         return;
+    bool stopped = false;
     bool last = false;
     pthread_mutex_lock(&g_cam.clients_lock);
-    if (c->recording[cam]) {
-        c->recording[cam] = false;
+    if (atomic_load_explicit(&c->recording[cam], memory_order_relaxed)) {
+        atomic_store_explicit(&c->recording[cam], false, memory_order_release);
+        stopped = true;
         last = (--g_cam.rec_count[cam] == 0);
     }
     pthread_mutex_unlock(&g_cam.clients_lock);
+    if (stopped) {
+        pthread_mutex_lock(&g_cam.slot_lock[cam]);
+        for (int s = 0; s < CAMERA_SLOTS; s++) {
+            if (c->pending_slot_seq[cam][s] != 0 &&
+                c->pending_slot_seq[cam][s] == g_cam.slot_seq[cam][s]) {
+                c->pending_slot_seq[cam][s] = 0;
+                if (g_cam.slot_pending[cam][s] > 0 &&
+                    --g_cam.slot_pending[cam][s] == 0)
+                    pthread_cond_signal(&g_cam.slot_cond[cam]);
+            } else {
+                c->pending_slot_seq[cam][s] = 0;
+            }
+        }
+        pthread_mutex_unlock(&g_cam.slot_lock[cam]);
+    }
     if (last)
         cam_pause_recording(cam);   /* list empty: put camera in hot standby */
 }
@@ -220,12 +244,20 @@ static void stream_handle_msg(struct camera_client *c, int cam, const struct cam
         LOGI("stream cam=%d: offered shared shm (%zu B/slot)", cam, g_cam.slot_bytes[cam]);
         break;
     case CAM_STREAM_DONE:
-        /* One producer finished reading the slot; wake the reader once all have. */
+        /* One producer finished reading the slot; wake the reader once all have.
+         * Validate per-client pending_slot_seq against current slot_seq so
+         * duplicate DONEs or late DONEs after timeout cannot release another client's slot. */
         if (m->slot < CAMERA_SLOTS) {
             pthread_mutex_lock(&g_cam.slot_lock[cam]);
-            if (g_cam.slot_pending[cam][m->slot] > 0 &&
-                --g_cam.slot_pending[cam][m->slot] == 0)
-                pthread_cond_signal(&g_cam.slot_cond[cam]);
+            uint32_t cur_seq = g_cam.slot_seq[cam][m->slot];
+            if (cur_seq != 0 &&
+                c->pending_slot_seq[cam][m->slot] == cur_seq &&
+                (m->a == 0 || m->a == cur_seq)) {
+                c->pending_slot_seq[cam][m->slot] = 0;
+                if (g_cam.slot_pending[cam][m->slot] > 0 &&
+                    --g_cam.slot_pending[cam][m->slot] == 0)
+                    pthread_cond_signal(&g_cam.slot_cond[cam]);
+            }
             pthread_mutex_unlock(&g_cam.slot_lock[cam]);
         }
         break;

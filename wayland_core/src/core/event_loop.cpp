@@ -280,7 +280,8 @@ void attach_active_client(wc_core* core, wl_client* client) noexcept {
         return;
     }
     if (core->active_client != nullptr) {
-        wl_list_remove(&core->client_destroy_listener.link);
+        /* Keep client_destroy_listener attached so wl_client_destroy() invokes
+         * on_client_destroy() to reset all managers and fire on_client_disconnected. */
         wl_client_destroy(core->active_client);
         core->active_client = nullptr;
     }

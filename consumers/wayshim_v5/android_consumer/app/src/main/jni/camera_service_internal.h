@@ -42,8 +42,9 @@ struct camera_client {
     uint8_t ctrl_rx[sizeof(struct camera_ctrl_msg) + 256];
     size_t  ctrl_rx_got;
 
-    bool recording[MAX_CAMERAS];   /* in camera cam's recording list */
+    atomic_bool recording[MAX_CAMERAS];   /* in camera cam's recording list */
     bool standalone;               /* accepted directly on wayshim-camera.sock */
+    uint32_t pending_slot_seq[MAX_CAMERAS][CAMERA_SLOTS]; /* guarded by slot_lock[cam] */
 
     int  busy;   /* threads currently referencing this client via a snapshot */
 };
@@ -79,8 +80,14 @@ struct camera_hw {
     int      cur_slot[MAX_CAMERAS];                    /* reader write cursor (reader only) */
     int      last_sent[MAX_CAMERAS];                   /* #recorders the last frame went to */
     int      slot_pending[MAX_CAMERAS][CAMERA_SLOTS];  /* outstanding DONEs per slot */
-    pthread_mutex_t slot_lock[MAX_CAMERAS];            /* guards slot_pending */
+    uint32_t slot_seq[MAX_CAMERAS][CAMERA_SLOTS];      /* monotonic frame seq per slot */
+    pthread_mutex_t slot_lock[MAX_CAMERAS];            /* guards slot_pending & slot_seq */
     pthread_cond_t  slot_cond[MAX_CAMERAS];            /* signalled when a slot hits 0 */
+
+    pthread_mutex_t cb_barrier_lock;                   /* guards in_flight_callbacks & destroying */
+    pthread_cond_t  cb_barrier_cond;                   /* signalled when in_flight_callbacks == 0 */
+    int             in_flight_callbacks;
+    atomic_bool     destroying;
 
     pthread_mutex_t clients_lock;  /* guards the array + every client's busy/recording */
     pthread_cond_t  clients_cond;  /* signalled when a client's busy drops */
@@ -114,7 +121,7 @@ int  discover_cameras(void);
 /* camera_transport.c */
 struct camera_client **cam_snapshot_clients(int *out_n);
 void cam_release_snapshot(struct camera_client **arr, int n);
-void cam_frame_ready(struct camera_client *c, int cam, int slot, int w, int h, int fmt);
+bool cam_frame_ready(struct camera_client *c, int cam, int slot, int w, int h, int fmt);
 void on_cam_listen_event(int fd, uint32_t mask, void *userdata);
 void cam_stop_epoll_thread(void);
 void cam_start_epoll_thread_if_needed(void);

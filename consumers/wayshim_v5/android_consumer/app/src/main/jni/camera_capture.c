@@ -21,19 +21,20 @@ static const char *const cam_framemark[MAX_CAMERAS] = {
 };
 #endif
 
-/* Pack a YUV_420_888 frame into camera cam's shared slot as NV21 (Y + interleaved V,U). */
+/* Pack a YUV_420_888 frame into camera cam's shared slot as NV21 (Y + interleaved V,U).
+ * Returns CAM_FMT_NV21 on success, or -1 if inputs/capacity are invalid. */
 static int cam_pack_frame(int cam, int slot,
                           const uint8_t *y, int yRow,
                           const uint8_t *u, int uRow, int uPix,
                           const uint8_t *v, int vRow, int vPix,
                           int w, int h)
 {
-    if (!y || !u || !v || !g_cam.shm_ptr[cam])
-        return CAM_FMT_I420;
+    if (!y || !u || !v || w <= 0 || h <= 0 || !g_cam.shm_ptr[cam])
+        return -1;
     uint8_t *dst = g_cam.shm_ptr[cam] + (size_t)slot * g_cam.slot_bytes[cam];
-    size_t ySize = (size_t)w * h;
+    size_t ySize = (size_t)w * (size_t)h;
     if (ySize + ySize / 2 > g_cam.slot_bytes[cam])
-        return CAM_FMT_I420;   /* shouldn't happen (slot sized for max) */
+        return -1;   /* slot too small for frame dimensions */
 
     uint8_t *p = dst;
     if (yRow == w) {
@@ -45,7 +46,7 @@ static int cam_pack_frame(int cam, int slot,
 
     int chh = h / 2;
     int cw = w / 2;
-    if (uPix == 2 && vPix == 2 && v < u) {
+    if (uPix == 2 && vPix == 2 && (uintptr_t)v < (uintptr_t)u) {
         /* NV21 source (V before U): already NV21. */
         for (int r = 0; r < chh; r++) { memcpy(p, v + (size_t)r * vRow, (size_t)w); p += w; }
     } else if (uPix == 2 && vPix == 2) {
@@ -79,19 +80,29 @@ static int cam_pack_frame(int cam, int slot,
 static void on_frame_available(void *context, AImageReader *reader)
 {
     int cam = (int)(intptr_t)context;
-    if (cam < 0 || cam >= g_cam.num_cameras)
+    if (cam < 0 || cam >= MAX_CAMERAS)
         return;
+
+    pthread_mutex_lock(&g_cam.cb_barrier_lock);
+    if (atomic_load_explicit(&g_cam.destroying, memory_order_acquire) ||
+        cam >= g_cam.num_cameras) {
+        pthread_mutex_unlock(&g_cam.cb_barrier_lock);
+        return;
+    }
+    g_cam.in_flight_callbacks++;
+    pthread_mutex_unlock(&g_cam.cb_barrier_lock);
 
     AImage *image = NULL;
     TracyCZoneN(zAcquire, "cam acquireLatestImage", 1);
     media_status_t acq = AImageReader_acquireLatestImage(reader, &image);
     TracyCZoneEnd(zAcquire);
     if (acq != AMEDIA_OK || image == NULL)
-        return;
+        goto out;
 
     int32_t numPlanes = 0;
     AImage_getNumberOfPlanes(image, &numPlanes);
-    if (numPlanes < 3) { AImage_delete(image); return; }
+    if (numPlanes < 3)
+        goto out;
 
     int32_t w = 0, h = 0;
     AImage_getWidth(image, &w);
@@ -120,6 +131,10 @@ static void on_frame_available(void *context, AImageReader *reader)
         TracyCZoneN(zSlotWait, "cam wait slot free", 1);
         pthread_mutex_lock(&g_cam.slot_lock[cam]);
         while (g_cam.slot_pending[cam][slot] > 0) {
+            if (atomic_load_explicit(&g_cam.destroying, memory_order_acquire)) {
+                pthread_mutex_unlock(&g_cam.slot_lock[cam]);
+                goto out;
+            }
             struct timespec ts;
             clock_gettime(CLOCK_REALTIME, &ts);
             ts.tv_sec += 1;
@@ -128,30 +143,46 @@ static void on_frame_available(void *context, AImageReader *reader)
                 LOGE("cam %d slot %d: %d producer(s) never DONE'd; reclaiming",
                      cam, slot, g_cam.slot_pending[cam][slot]);
                 g_cam.slot_pending[cam][slot] = 0;
+                if (++g_cam.slot_seq[cam][slot] == 0)
+                    g_cam.slot_seq[cam][slot] = 1;
                 break;
             }
+        }
+        if (atomic_load_explicit(&g_cam.destroying, memory_order_acquire)) {
+            pthread_mutex_unlock(&g_cam.slot_lock[cam]);
+            goto out;
         }
         pthread_mutex_unlock(&g_cam.slot_lock[cam]);
         TracyCZoneEnd(zSlotWait);
 
         /* Pack the frame ONCE into the shared slot, then fan out READY to all
-         * recorders. slot_pending is set under the lock before we drop it so a fast
-         * producer's DONE can't race ahead of the count. */
+         * recorders. slot_seq + slot_pending are updated under slot_lock before
+         * releasing it so a fast producer's DONE can't race ahead of the count. */
         TracyCZoneN(zPack, "cam pack NV21", 1);
         int fmt = cam_pack_frame(cam, slot, yData, yRow, uData, uRow, uPix,
                                  vData, vRow, vPix, w, h);
         TracyCZoneEnd(zPack);
+        if (fmt < 0) {
+            LOGE("cam %d slot %d: pack failed (%dx%d, slot_bytes=%zu); dropping frame",
+                 cam, slot, w, h, g_cam.slot_bytes[cam]);
+            goto out;
+        }
 
         int n = 0, sent = 0;
         struct camera_client **snap = cam_snapshot_clients(&n);
         pthread_mutex_lock(&g_cam.slot_lock[cam]);
+        uint32_t seq = ++g_cam.slot_seq[cam][slot];
+        if (seq == 0)
+            seq = ++g_cam.slot_seq[cam][slot];
         TracyCZoneN(zFanout, "cam fan-out READY", 1);
         for (int i = 0; i < n; i++) {
             struct camera_client *c = snap[i];
-            if (!c->recording[cam])
+            if (!atomic_load_explicit(&c->recording[cam], memory_order_acquire))
                 continue;
-            cam_frame_ready(c, cam, slot, w, h, fmt);
-            sent++;
+            if (cam_frame_ready(c, cam, slot, w, h, fmt)) {
+                c->pending_slot_seq[cam][slot] = seq;
+                sent++;
+            }
         }
         TracyCZoneEnd(zFanout);
         g_cam.slot_pending[cam][slot] = sent;
@@ -163,7 +194,15 @@ static void on_frame_available(void *context, AImageReader *reader)
         TracyCFrameMarkNamed(cam_framemark[cam]);
     }
 
-    AImage_delete(image);
+out:
+    if (image)
+        AImage_delete(image);
+    pthread_mutex_lock(&g_cam.cb_barrier_lock);
+    g_cam.in_flight_callbacks--;
+    if (g_cam.in_flight_callbacks == 0 &&
+        atomic_load_explicit(&g_cam.destroying, memory_order_acquire))
+        pthread_cond_broadcast(&g_cam.cb_barrier_cond);
+    pthread_mutex_unlock(&g_cam.cb_barrier_lock);
 }
 
 /* ---------------------------------------------------------------

@@ -427,6 +427,95 @@ bool test_post_rejected_when_stopped() noexcept {
     return true;
 }
 
+bool test_client_replacement_fires_disconnect() noexcept {
+    struct ReplaceState {
+        std::mutex mtx{};
+        std::condition_variable cv{};
+        int connected_count{0};
+        int disconnected_count{0};
+    } state{};
+
+    wc_config_t cfg{};
+    cfg.initial_listen_fd = -1;
+    cfg.width_px = 1280U;
+    cfg.height_px = 720U;
+    cfg.refresh_mhz = 60000U;
+    cfg.physical_width_mm = 200;
+    cfg.physical_height_mm = 120;
+    cfg.callbacks.on_client_connected = [](void* userdata, uint64_t /*sid*/) noexcept {
+        auto* st = static_cast<ReplaceState*>(userdata);
+        std::lock_guard<std::mutex> lock(st->mtx);
+        st->connected_count++;
+        st->cv.notify_all();
+    };
+    cfg.callbacks.on_client_disconnected = [](void* userdata, uint64_t /*sid*/,
+                                              wc_disconnect_reason_t /*reason*/) noexcept {
+        auto* st = static_cast<ReplaceState*>(userdata);
+        std::lock_guard<std::mutex> lock(st->mtx);
+        st->disconnected_count++;
+        st->cv.notify_all();
+    };
+    cfg.userdata = &state;
+
+    wc_core_t* core = wc_create(&cfg);
+    if (core == nullptr || wc_start(core) != WC_OK) {
+        wc_destroy(core);
+        return false;
+    }
+
+    int sv1[2]{-1, -1};
+    int sv2[2]{-1, -1};
+    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv1) != 0 ||
+        ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv2) != 0) {
+        if (sv1[0] >= 0) { ::close(sv1[0]); ::close(sv1[1]); }
+        if (sv2[0] >= 0) { ::close(sv2[0]); ::close(sv2[1]); }
+        wc_destroy(core);
+        return false;
+    }
+
+    if (wc_adopt_client_fd(core, sv1[0]) != WC_OK) {
+        ::close(sv1[0]); ::close(sv1[1]); ::close(sv2[0]); ::close(sv2[1]);
+        wc_destroy(core);
+        return false;
+    }
+    {
+        std::unique_lock<std::mutex> lock(state.mtx);
+        if (!state.cv.wait_for(lock, std::chrono::seconds(2),
+                               [&state]() { return state.connected_count == 1; })) {
+            std::fprintf(stderr, "first client did not connect\n");
+            ::close(sv1[1]); ::close(sv2[0]); ::close(sv2[1]);
+            wc_destroy(core);
+            return false;
+        }
+    }
+
+    if (wc_adopt_client_fd(core, sv2[0]) != WC_OK) {
+        ::close(sv1[1]); ::close(sv2[0]); ::close(sv2[1]);
+        wc_destroy(core);
+        return false;
+    }
+    {
+        std::unique_lock<std::mutex> lock(state.mtx);
+        if (!state.cv.wait_for(lock, std::chrono::seconds(2),
+                               [&state]() {
+                                   return state.disconnected_count == 1 &&
+                                          state.connected_count == 2;
+                               })) {
+            std::fprintf(stderr, "client replacement did not fire disconnect+connect (conn=%d disc=%d)\n",
+                         state.connected_count, state.disconnected_count);
+            ::close(sv1[1]); ::close(sv2[1]);
+            wc_destroy(core);
+            return false;
+        }
+    }
+
+    ::close(sv1[1]);
+    ::close(sv2[1]);
+    wc_stop(core);
+    wc_destroy(core);
+    return true;
+}
+
 }  // namespace
 
 int main() {
@@ -446,6 +535,9 @@ int main() {
         return 1;
     }
     if (!test_post_rejected_when_stopped()) {
+        return 1;
+    }
+    if (!test_client_replacement_fires_disconnect()) {
         return 1;
     }
     return 0;

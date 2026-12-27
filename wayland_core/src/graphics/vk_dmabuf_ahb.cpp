@@ -294,6 +294,9 @@ VkImageCacheEntry* VkRenderer::Impl::get_or_import_entry(const DmabufDesc& buf) 
     size_t matched_pool_idx = SIZE_MAX;
     struct stat st{};
     const bool have_stat = (::fstat(buf.planes[0].fd.get(), &st) == 0);
+    if (have_stat && st.st_size >= 0 && static_cast<uint64_t>(st.st_size) < required_span) {
+        return nullptr;
+    }
     if (have_stat) {
         std::lock_guard<std::mutex> pool_lock(pool_mtx);
 #ifdef __ANDROID__

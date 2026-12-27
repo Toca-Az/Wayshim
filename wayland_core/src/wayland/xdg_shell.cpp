@@ -747,13 +747,7 @@ XdgShellManager::~XdgShellManager() noexcept {
 #ifdef __ANDROID__
         impl_->stop_vsync_thread();
 #endif
-        if (impl_->headless_frame_timer != nullptr) {
-            wl_event_source_remove(impl_->headless_frame_timer);
-            impl_->headless_frame_timer = nullptr;
-            impl_->headless_timer_armed = false;
-        }
-        impl_->clear_callback_list(&impl_->pending_callbacks);
-        impl_->clear_callback_list(&impl_->active_callbacks);
+        on_client_disconnected();
         if (impl_->wm_base_global != nullptr) {
             wl_global_destroy(impl_->wm_base_global);
         }
@@ -882,9 +876,18 @@ void XdgShellManager::on_client_disconnected() noexcept {
     impl_->detach_pending_buffer_listener();
     impl_->clear_callback_list(&impl_->pending_callbacks);
     impl_->clear_callback_list(&impl_->active_callbacks);
-    impl_->surface_res = nullptr;
-    impl_->xdg_surface_res = nullptr;
-    impl_->toplevel_res = nullptr;
+    if (impl_->toplevel_res != nullptr) {
+        wl_resource_set_user_data(impl_->toplevel_res, nullptr);
+        impl_->toplevel_res = nullptr;
+    }
+    if (impl_->xdg_surface_res != nullptr) {
+        wl_resource_set_user_data(impl_->xdg_surface_res, nullptr);
+        impl_->xdg_surface_res = nullptr;
+    }
+    if (impl_->surface_res != nullptr) {
+        wl_resource_set_user_data(impl_->surface_res, nullptr);
+        impl_->surface_res = nullptr;
+    }
     impl_->pending_buffer = nullptr;
     impl_->has_pending_buffer = false;
     impl_->initial_configure_sent = false;

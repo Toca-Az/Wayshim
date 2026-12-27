@@ -1071,6 +1071,7 @@ const struct zwp_pointer_constraints_v1_interface SeatManager::Impl::kPointerCon
 
 SeatManager::~SeatManager() noexcept {
     if (impl_ != nullptr) {
+        on_client_disconnected();
         if (impl_->pointer_constraints_global != nullptr) {
             wl_global_destroy(impl_->pointer_constraints_global);
         }
@@ -1219,12 +1220,26 @@ void SeatManager::on_client_disconnected() noexcept {
         return;
     }
     const bool had_constraint = impl_->is_constraint_active();
-    impl_->pointers.clear();
-    impl_->keyboards.clear();
-    impl_->touches.clear();
-    impl_->rel_pointers.clear();
-    impl_->locked_pointer = nullptr;
-    impl_->confined_pointer = nullptr;
+    auto detach_vec = [](std::vector<wl_resource*>& list) noexcept {
+        for (wl_resource* res : list) {
+            if (res != nullptr) {
+                wl_resource_set_user_data(res, nullptr);
+            }
+        }
+        list.clear();
+    };
+    detach_vec(impl_->pointers);
+    detach_vec(impl_->keyboards);
+    detach_vec(impl_->touches);
+    detach_vec(impl_->rel_pointers);
+    if (impl_->locked_pointer != nullptr) {
+        wl_resource_set_user_data(impl_->locked_pointer, nullptr);
+        impl_->locked_pointer = nullptr;
+    }
+    if (impl_->confined_pointer != nullptr) {
+        wl_resource_set_user_data(impl_->confined_pointer, nullptr);
+        impl_->confined_pointer = nullptr;
+    }
     impl_->focused_surface.reset();
     impl_->keyboard_entered = false;
     impl_->pointer_entered = false;

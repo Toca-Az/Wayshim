@@ -154,32 +154,55 @@ bool VkRenderer::Impl::build_swapchain(uint32_t req_width, uint32_t req_height) 
 
     if (old_sc != VK_NULL_HANDLE) {
         vkDestroySwapchainKHR(device, old_sc, nullptr);
+        swapchain = VK_NULL_HANDLE;
     }
-    swapchain = new_sc;
-    swapchain_format = chosen_fmt;
-    swapchain_colorspace = chosen_cs;
-    swapchain_width = w;
-    swapchain_height = h;
-    swapchain_dirty = false;
 
     uint32_t actual_count = 0;
-    vkGetSwapchainImagesKHR(device, swapchain, &actual_count, nullptr);
-    swapchain_images.resize(actual_count);
-    vkGetSwapchainImagesKHR(device, swapchain, &actual_count, swapchain_images.data());
+    if (vkGetSwapchainImagesKHR(device, new_sc, &actual_count, nullptr) != VK_SUCCESS ||
+        actual_count == 0u) {
+        vkDestroySwapchainKHR(device, new_sc, nullptr);
+        destroy_swapchain_only();
+        swapchain_dirty = true;
+        return false;
+    }
+    std::vector<VkImage> new_images(actual_count);
+    if (vkGetSwapchainImagesKHR(device, new_sc, &actual_count, new_images.data()) != VK_SUCCESS) {
+        vkDestroySwapchainKHR(device, new_sc, nullptr);
+        destroy_swapchain_only();
+        swapchain_dirty = true;
+        return false;
+    }
+
+    std::vector<VkSemaphore> new_sems(actual_count, VK_NULL_HANDLE);
+    VkSemaphoreCreateInfo sem_info{};
+    sem_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    for (uint32_t i = 0; i < actual_count; ++i) {
+        if (vkCreateSemaphore(device, &sem_info, nullptr, &new_sems[i]) != VK_SUCCESS) {
+            for (VkSemaphore sem : new_sems) {
+                if (sem != VK_NULL_HANDLE) {
+                    vkDestroySemaphore(device, sem, nullptr);
+                }
+            }
+            vkDestroySwapchainKHR(device, new_sc, nullptr);
+            destroy_swapchain_only();
+            swapchain_dirty = true;
+            return false;
+        }
+    }
 
     for (VkSemaphore sem : render_done_sems) {
         if (sem != VK_NULL_HANDLE) {
             vkDestroySemaphore(device, sem, nullptr);
         }
     }
-    render_done_sems.assign(actual_count, VK_NULL_HANDLE);
-    VkSemaphoreCreateInfo sem_info{};
-    sem_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    for (uint32_t i = 0; i < actual_count; ++i) {
-        if (vkCreateSemaphore(device, &sem_info, nullptr, &render_done_sems[i]) != VK_SUCCESS) {
-            return false;
-        }
-    }
+    swapchain = new_sc;
+    swapchain_format = chosen_fmt;
+    swapchain_colorspace = chosen_cs;
+    swapchain_width = w;
+    swapchain_height = h;
+    swapchain_images = std::move(new_images);
+    render_done_sems = std::move(new_sems);
+    swapchain_dirty = false;
     vk_log("build_swapchain OK %ux%u fmt=%d imgs=%u",
            swapchain_width, swapchain_height, static_cast<int>(chosen_fmt), actual_count);
 #ifdef __ANDROID__
@@ -733,11 +756,22 @@ bool VkRenderer::init_display() noexcept {
         }
     }
 
-    VkCommandPoolCreateInfo pool_info{};
-    pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    pool_info.queueFamilyIndex = impl->queue_family;
-    if (vkCreateCommandPool(impl->device, &pool_info, nullptr, &impl->cmd_pool) != VK_SUCCESS) {
+    auto cleanup_failed_init = [&]() noexcept {
+        for (VkSemaphore sem : impl->acquire_sems) {
+            if (sem != VK_NULL_HANDLE) vkDestroySemaphore(impl->device, sem, nullptr);
+        }
+        for (VkSemaphore sem : impl->export_sems) {
+            if (sem != VK_NULL_HANDLE) vkDestroySemaphore(impl->device, sem, nullptr);
+        }
+        for (VkSemaphore sem : impl->img_avail_sems) {
+            if (sem != VK_NULL_HANDLE) vkDestroySemaphore(impl->device, sem, nullptr);
+        }
+        for (VkFence f : impl->fences) {
+            if (f != VK_NULL_HANDLE) vkDestroyFence(impl->device, f, nullptr);
+        }
+        if (impl->cmd_pool != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(impl->device, impl->cmd_pool, nullptr);
+        }
         vkDestroyDevice(impl->device, nullptr);
         impl->device = VK_NULL_HANDLE;
         vkDestroyInstance(impl->instance, nullptr);
@@ -745,6 +779,14 @@ bool VkRenderer::init_display() noexcept {
         impl->sc_bridge->release();
         impl->sc_bridge = nullptr;
         delete impl;
+    };
+
+    VkCommandPoolCreateInfo pool_info{};
+    pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    pool_info.queueFamilyIndex = impl->queue_family;
+    if (vkCreateCommandPool(impl->device, &pool_info, nullptr, &impl->cmd_pool) != VK_SUCCESS) {
+        cleanup_failed_init();
         return false;
     }
 
@@ -753,19 +795,28 @@ bool VkRenderer::init_display() noexcept {
     cb_info.commandPool = impl->cmd_pool;
     cb_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     cb_info.commandBufferCount = static_cast<uint32_t>(kMaxFramesInFlight);
-    vkAllocateCommandBuffers(impl->device, &cb_info, impl->cmd_bufs.data());
+    if (vkAllocateCommandBuffers(impl->device, &cb_info, impl->cmd_bufs.data()) != VK_SUCCESS) {
+        cleanup_failed_init();
+        return false;
+    }
 
     VkFenceCreateInfo fence_info{};
     fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
     for (size_t i = 0; i < kMaxFramesInFlight; ++i) {
-        vkCreateFence(impl->device, &fence_info, nullptr, &impl->fences[i]);
+        if (vkCreateFence(impl->device, &fence_info, nullptr, &impl->fences[i]) != VK_SUCCESS) {
+            cleanup_failed_init();
+            return false;
+        }
     }
 
     VkSemaphoreCreateInfo sem_info{};
     sem_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
     for (size_t i = 0; i < kMaxFramesInFlight; ++i) {
-        vkCreateSemaphore(impl->device, &sem_info, nullptr, &impl->img_avail_sems[i]);
+        if (vkCreateSemaphore(impl->device, &sem_info, nullptr, &impl->img_avail_sems[i]) != VK_SUCCESS) {
+            cleanup_failed_init();
+            return false;
+        }
         if (impl->sem_importable) {
             if (vkCreateSemaphore(impl->device, &sem_info, nullptr, &impl->acquire_sems[i]) != VK_SUCCESS) {
                 impl->acquire_sems[i] = VK_NULL_HANDLE;
@@ -1064,7 +1115,6 @@ bool VkRenderer::Impl::render_frame_dmabuf(const DmabufDesc& buf,
                                VK_IMAGE_LAYOUT_UNDEFINED,
                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
         };
-        src->image_layout_initialized = true;
         vkCmdPipelineBarrier(cmd,
                              VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                              VK_PIPELINE_STAGE_TRANSFER_BIT,
@@ -1139,6 +1189,9 @@ bool VkRenderer::Impl::render_frame_dmabuf(const DmabufDesc& buf,
         recover_unsignaled_fence(cur);
         swapchain_dirty = true;
         return false;
+    }
+    if (src->kind == CacheEntryKind::kImportedImage) {
+        src->image_layout_initialized = true;
     }
 
     if (sig_count == 2u) {

@@ -6,10 +6,10 @@ English | [简体中文](README.zh-CN.md)
 
 **Wayshim** is an Android Wayland display, input, audio, camera, and clipboard consumer backed by a standalone pure-C11 / C++20 `wayland_core` server (`libwayland_core.so`). It enables Linux desktop compositors (such as KDE Plasma, GNOME, Hyprland, niri, and other Wayland compositors running inside a Linux container) to render directly onto an Android `Surface` / `SurfaceControl` using Vulkan and `AHardwareBuffer` zero-copy scanout.
 
-To work cleanly under Android **SELinux Enforcing** without installing extra Magisk/KernelSU SELinux modules or modifying third-party container daemons, Wayshim introduces a dual-transport architecture (`Native.Transport`):
+To work cleanly under Android **SELinux Enforcing** without installing extra Magisk/KernelSU SELinux modules or modifying third-party container daemons, Wayshim separates UI and privileged Wayland hosting across a single Binder boundary:
 
-* **`BinderTransport` + `WayshimRootHost` (Default with `su`)**: Spawns a lightweight `app_process` host in the `su` SELinux domain, receives container `SCM_RIGHTS` file descriptors (`wl_shm` / `DMA-BUF` / pipes) directly, and renders onto the `Surface` / `SurfaceControl` passed from the Android app over Binder.
-* **`LocalTransport` (Fallback)**: Runs `libwayland_core.so` directly in-process via JNI when `su` is unavailable or disabled.
+* **App Process (`Native` + `WayshimHostClient`)**: `Native` acts as the app-side Binder client proxy bound to a remote session ID, while `WayshimHostClient` spawns and manages the privileged host connection over `WayshimHostProvider`.
+* **Root Host Process (`WayshimRootHost` + `SessionEntry`)**: Runs via `su` + `app_process` in the `su` SELinux domain, receives container `SCM_RIGHTS` file descriptors (`wl_shm` / `DMA-BUF` / pipes) directly, guards each `nativeHandle` lifetime in `SessionEntry` against concurrent RPCs and shutdown, and invokes package-private `Native` JNI entry points to drive `libwayland_core.so` onto the `Surface` / `SurfaceControl` passed over Binder.
 
 ---
 
@@ -27,20 +27,22 @@ flowchart TD
     Proxy -- "AF_UNIX + SCM_RIGHTS (wl_shm / AHB FD)" --> Core
 
     subgraph RootHost["WayshimRootHost (su + app_process, u:r:ksu:s0)"]
-        NativeHost["Native (LocalTransport)"]
+        Session["SessionEntry (nativeHandle + inFlight guard)"]
+        NativeJni["Native JNI Entry Points"]
         Core["libwayland_core.so (Wayland Server + Vulkan/AHB)"]
-        NativeHost --> Core
+        Session --> NativeJni --> Core
     end
 
     subgraph AndroidApp["Wayshim App (com.wayshim.wayland, untrusted_app)"]
-        UI["MainActivity / SurfaceView + Input / Clipboard"]
+        UI["MainActivity / DisplaySessionService + Input / Clipboard"]
+        NativeClient["Native (App Binder Proxy)"]
         Provider["WayshimHostProvider (uid == 0 check)"]
-        Client["WayshimHostClient (BinderTransport)"]
-        UI --> Client
+        Client["WayshimHostClient (Host Lifecycle & Death Recovery)"]
+        UI --> NativeClient --> Client
     end
 
     Provider -. "Binder Handshake" .- RootHost
-    Client -- "Binder (Surface, SurfaceControl, TouchBatch, >256KiB Chunked Clipboard)" --> NativeHost
+    Client -- "Binder (Surface, SurfaceControl, TouchBatch, >256KiB Chunked Clipboard)" --> Session
     Core -- "ASurfaceControl / ANativeWindow (Zero-Copy Scanout)" --> SF["Android SurfaceFlinger"]
 ```
 
@@ -50,7 +52,7 @@ flowchart TD
 
 ### Runtime Environment
 * **Android**: Android 11+ (`minSdk 30`, `targetSdk 37`), `arm64-v8a` device.
-* **Root (`su`)**: KernelSU or Magisk (recommended for `WayshimRootHost` under `SELinux = Enforcing`).
+* **Root (`su`)**: KernelSU or Magisk (required to launch `WayshimRootHost` under `SELinux = Enforcing`).
 * **Linux Container**: A running Linux rootfs/container with a Wayland compositor (KDE Plasma, GNOME, Hyprland, niri, etc.) and the Wayshim container runtime bridge.
 
 ### Build Environment (From Source)

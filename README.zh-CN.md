@@ -6,10 +6,10 @@
 
 **Wayshim** 是一个面向 Android 平台的 Wayland 显示、输入、音频、相机与剪贴板消费端项目，底层由独立封装的纯 C11 / C++20 服务端核心库 `wayland_core`（`libwayland_core.so`）驱动。它能够让运行在 Linux 容器中的桌面环境（如 KDE Plasma、GNOME、Hyprland、niri 等各类 Wayland 合成器），通过 Vulkan 与 `AHardwareBuffer` 零拷贝直出（Scanout）到 Android `Surface` / `SurfaceControl`。
 
-为了在 **Android SELinux `Enforcing` 模式**下**不引入额外的 Magisk/KernelSU SELinux 策略模块、也不修改第三方容器二进制**即可稳定运行，项目采用了 `Native.Transport` 双通道架构：
+为了在 **Android SELinux `Enforcing` 模式**下**不引入额外的 Magisk/KernelSU SELinux 策略模块、也不修改第三方容器二进制**即可稳定运行，项目采用单一 Root 宿主进程架构隔离 UI 与特权 Wayland 服务：
 
-* **`BinderTransport` + `WayshimRootHost`（Root 默认路径）**：通过 `su` + `app_process` 拉起独立宿主进程运行 `libwayland_core.so`，在 `su` 域内直接接收容器跨进程 `SCM_RIGHTS` FD（`wl_shm` / `DMA-BUF` / 管道），并通过 Binder 将画面直接渲染到 App 传入的 `Surface` / `SurfaceControl`。
-* **`LocalTransport`（自动回退路径）**：在无 `su` 权限或关闭 Root 模式时，自动退回到进程内 JNI 直接运行。
+* **App 进程侧（`Native` + `WayshimHostClient`）**：`Native` 作为 App 侧的 Binder 会话代理，通过 `WayshimHostClient` 与 `WayshimHostProvider` 完成握手、拉起并维护与特权宿主的 Binder 连接及断连恢复。
+* **Root 宿主侧（`WayshimRootHost` + `SessionEntry`）**：通过 `su` + `app_process` 在 `su` 域内运行，直接接收容器跨进程 `SCM_RIGHTS` FD（`wl_shm` / `DMA-BUF` / 管道），由 `SessionEntry` 保护 `nativeHandle` 生命周期免受并发 RPC 与关闭竞态影响，并调用 `Native` JNI 入口驱动 `libwayland_core.so` 将画面零拷贝渲染到 App 传入的 `Surface` / `SurfaceControl`。
 
 ---
 
@@ -27,20 +27,22 @@ flowchart TD
     Proxy -- "AF_UNIX + SCM_RIGHTS (wl_shm / AHB FD)" --> Core
 
     subgraph RootHost["WayshimRootHost (su + app_process, u:r:ksu:s0)"]
-        NativeHost["Native (LocalTransport)"]
+        Session["SessionEntry (nativeHandle + 并发销毁保护)"]
+        NativeJni["Native JNI 入口"]
         Core["libwayland_core.so (Wayland 服务端 + Vulkan/AHB)"]
-        NativeHost --> Core
+        Session --> NativeJni --> Core
     end
 
     subgraph AndroidApp["Wayshim App (com.wayshim.wayland, untrusted_app)"]
-        UI["MainActivity / SurfaceView + 输入 / 剪贴板"]
+        UI["MainActivity / DisplaySessionService + 输入 / 剪贴板"]
+        NativeClient["Native (App 侧 Binder 代理)"]
         Provider["WayshimHostProvider (uid == 0 鉴权)"]
-        Client["WayshimHostClient (BinderTransport)"]
-        UI --> Client
+        Client["WayshimHostClient (宿主生命周期与断连恢复)"]
+        UI --> NativeClient --> Client
     end
 
     Provider -. "Binder 握手" .- RootHost
-    Client -- "Binder (Surface, SurfaceControl, 批量触控, >256KiB 分块剪贴板)" --> NativeHost
+    Client -- "Binder (Surface, SurfaceControl, 批量触控, >256KiB 分块剪贴板)" --> Session
     Core -- "ASurfaceControl / ANativeWindow (零拷贝 Scanout)" --> SF["Android SurfaceFlinger"]
 ```
 
@@ -50,7 +52,7 @@ flowchart TD
 
 ### 运行环境
 * **Android 系统**：Android 11 及以上（`minSdk 30`、`targetSdk 37`），`arm64-v8a` 架构设备。
-* **Root 环境（`su`）**：KernelSU 或 Magisk（推荐，用于在 `SELinux = Enforcing` 下运行 `WayshimRootHost`）。
+* **Root 环境（`su`）**：KernelSU 或 Magisk（用于在 `SELinux = Enforcing` 下拉起 `WayshimRootHost`）。
 * **Linux 容器**：已部署 Wayland 合成器（KDE Plasma、GNOME、Hyprland、niri 等）与 Wayshim 容器侧运行时桥接组件。
 
 ### 编译环境（源码构建）

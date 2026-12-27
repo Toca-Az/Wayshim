@@ -12,16 +12,18 @@ import android.os.Looper;
 import android.os.Parcel;
 import android.os.RemoteException;
 import android.util.Log;
-import android.util.LongSparseArray;
 import android.view.Surface;
 import android.view.SurfaceControl;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongConsumer;
 
 /**
  * Root-privileged display host launched via {@code su} + {@code app_process}.
@@ -46,10 +48,35 @@ public final class WayshimRootHost {
         }
     }
 
-    private final LongSparseArray<SessionEntry> sessions = new LongSparseArray<>();
+    interface SessionOps {
+        long create();
+        void setStateTarget(long handle, Runnable target);
+        void destroy(long handle);
+    }
+
+    private static final SessionOps NATIVE_OPS = new SessionOps() {
+        @Override
+        public long create() {
+            return Native.nativeCreate();
+        }
+
+        @Override
+        public void setStateTarget(long handle, Runnable target) {
+            Native.nativeSetStateTarget(handle, target);
+        }
+
+        @Override
+        public void destroy(long handle) {
+            Native.nativeDestroy(handle);
+        }
+    };
+
+    private final Map<Long, SessionEntry> sessions = new HashMap<>();
     private long nextSessionId = 1L;
+    private boolean hostShuttingDown = false;
     private volatile IBinder clientBinder;
     private final int expectedClientUid;
+    private final SessionOps sessionOps;
     private final AtomicLong nextTransferId = new AtomicLong(1L);
     private final ExecutorService clipCallbackExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "WayshimHostClipCb");
@@ -58,7 +85,12 @@ public final class WayshimRootHost {
     });
 
     private WayshimRootHost(int expectedClientUid) {
+        this(expectedClientUid, NATIVE_OPS);
+    }
+
+    WayshimRootHost(int expectedClientUid, SessionOps sessionOps) {
         this.expectedClientUid = expectedClientUid;
+        this.sessionOps = sessionOps;
     }
 
     public static void main(String[] args) {
@@ -99,8 +131,7 @@ public final class WayshimRootHost {
         this.clientBinder = client;
         client.linkToDeath(() -> {
             Log.i(TAG, "App client died; shutting down WayshimRootHost");
-            shutdownAll();
-            System.exit(0);
+            handleClientDeath(() -> System.exit(0));
         }, 0);
 
         Log.i(TAG, "WayshimRootHost ready (pid=" + android.os.Process.myPid() + ")");
@@ -217,16 +248,79 @@ public final class WayshimRootHost {
         }
         entry.clipAssembler.clear();
         if (entry.nativeHandle != 0L) {
-            Native.nativeDestroy(entry.nativeHandle);
+            sessionOps.destroy(entry.nativeHandle);
         }
     }
 
-    private void shutdownAll() {
+    long createSession() {
+        final long id;
+        synchronized (this) {
+            if (hostShuttingDown) {
+                return 0L;
+            }
+            id = nextSessionId++;
+        }
+        long handle = sessionOps.create();
+        if (handle == 0L) {
+            return 0L;
+        }
+        boolean published = false;
+        try {
+            sessionOps.setStateTarget(handle,
+                    () -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
+            synchronized (this) {
+                if (!hostShuttingDown) {
+                    sessions.put(id, new SessionEntry(handle));
+                    published = true;
+                }
+            }
+        } finally {
+            if (!published) {
+                sessionOps.destroy(handle);
+            }
+        }
+        return published ? id : 0L;
+    }
+
+    void destroySession(long id) {
+        SessionEntry removed;
+        synchronized (this) {
+            removed = sessions.remove(id);
+        }
+        destroySessionEntry(removed);
+    }
+
+    boolean runWithSession(long id, LongConsumer action) {
+        SessionEntry entry = acquireSession(id);
+        if (entry == null || entry.nativeHandle == 0L) {
+            releaseSession(entry);
+            return false;
+        }
+        try {
+            action.accept(entry.nativeHandle);
+            return true;
+        } finally {
+            releaseSession(entry);
+        }
+    }
+
+    synchronized int sessionCount() {
+        return sessions.size();
+    }
+
+    void handleClientDeath(Runnable exitAction) {
+        shutdownAll();
+        if (exitAction != null) {
+            exitAction.run();
+        }
+    }
+
+    void shutdownAll() {
         clipCallbackExecutor.shutdownNow();
         ArrayList<SessionEntry> snapshot = new ArrayList<>();
         synchronized (this) {
-            for (int i = 0; i < sessions.size(); i++) {
-                SessionEntry e = sessions.valueAt(i);
+            hostShuttingDown = true;
+            for (SessionEntry e : sessions.values()) {
                 if (e != null) {
                     snapshot.add(e);
                 }
@@ -364,32 +458,14 @@ public final class WayshimRootHost {
                 return true;
             }
             if (code == WayshimHostBridge.TX_CREATE) {
-                long handle = Native.nativeCreate();
-                if (handle == 0L) {
-                    reply.writeNoException();
-                    reply.writeLong(0L);
-                    return true;
-                }
-                SessionEntry entry = new SessionEntry(handle);
-                long id;
-                synchronized (WayshimRootHost.this) {
-                    id = nextSessionId++;
-                    sessions.put(id, entry);
-                }
-                Native.nativeSetStateTarget(handle,
-                        () -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
+                long id = createSession();
                 reply.writeNoException();
                 reply.writeLong(id);
                 return true;
             }
             if (code == WayshimHostBridge.TX_DESTROY) {
                 long id = data.readLong();
-                SessionEntry removed;
-                synchronized (WayshimRootHost.this) {
-                    removed = sessions.get(id);
-                    sessions.remove(id);
-                }
-                destroySessionEntry(removed);
+                destroySession(id);
                 reply.writeNoException();
                 return true;
             }

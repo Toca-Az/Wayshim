@@ -365,16 +365,19 @@ public final class WayshimRootHost {
             }
             if (code == WayshimHostBridge.TX_CREATE) {
                 long handle = Native.nativeCreate();
+                if (handle == 0L) {
+                    reply.writeNoException();
+                    reply.writeLong(0L);
+                    return true;
+                }
                 SessionEntry entry = new SessionEntry(handle);
                 long id;
                 synchronized (WayshimRootHost.this) {
                     id = nextSessionId++;
                     sessions.put(id, entry);
                 }
-                if (handle != 0L) {
-                    Native.nativeSetStateTarget(handle,
-                            () -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
-                }
+                Native.nativeSetStateTarget(handle,
+                        () -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
                 reply.writeNoException();
                 reply.writeLong(id);
                 return true;

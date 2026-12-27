@@ -874,6 +874,7 @@ bool VkRenderer::submit_vk_frame(PendingCommit& commit) noexcept {
     impl_->retiring_nodes.push_back(node);
 
     impl_->ensure_vk_worker_started();
+    impl_->discard_pending_vk_job();
 
     VkRenderJob job{};
     job.ticket_id = tid;
@@ -891,20 +892,12 @@ bool VkRenderer::submit_vk_frame(PendingCommit& commit) noexcept {
         job.acquire_fence = export_dmabuf_read_sync_file(buf.planes[0].fd.get());
     }
 
-    uint64_t superseded_ticket = 0ULL;
     {
         std::lock_guard<std::mutex> lock(impl_->vk_job_mtx);
-        if (impl_->has_pending_vk_job) {
-            superseded_ticket = impl_->pending_vk_job.ticket_id;
-        }
         impl_->pending_vk_job = std::move(job);
         impl_->has_pending_vk_job = true;
     }
     impl_->vk_job_cv.notify_one();
-
-    if (superseded_ticket != 0ULL) {
-        impl_->push_completed_ticket(superseded_ticket, UniqueFd{});
-    }
     return true;
 }
 

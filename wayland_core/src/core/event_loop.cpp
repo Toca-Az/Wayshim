@@ -1020,6 +1020,21 @@ WC_EXPORT void wc_destroy(wc_core_t* core) {
     delete core;
 }
 
+static void join_loop_thread_locked(wc_core* core,
+                                    std::unique_lock<std::mutex>& life_lock) noexcept {
+    if (!core->loop_thread.joinable()) {
+        return;
+    }
+    core->stop_in_progress = true;
+    std::thread thread_to_join = std::move(core->loop_thread);
+    life_lock.unlock();
+    thread_to_join.join();
+    life_lock.lock();
+    core->loop_thread_id.store(std::thread::id{}, std::memory_order_release);
+    core->stop_in_progress = false;
+    core->lifecycle_cv.notify_all();
+}
+
 WC_EXPORT wc_status_t wc_start(wc_core_t* core) {
     if (core == nullptr || core->loop == nullptr) {
         return WC_ERR_INVALID_ARG;
@@ -1043,17 +1058,9 @@ WC_EXPORT wc_status_t wc_start(wc_core_t* core) {
                                 std::memory_order_release);
 
     if (core->loop_thread.joinable()) {
-        core->stop_in_progress = true;
-        std::thread stale_thread = std::move(core->loop_thread);
-        life_lock.unlock();
-        stale_thread.join();
-        life_lock.lock();
-        core->loop_thread_id.store(std::thread::id{}, std::memory_order_release);
-        core->stop_in_progress = false;
-        core->lifecycle_cv.notify_all();
-        const wc::CoreLifecycleState cur_after_join =
-            core->lifecycle_state.load(std::memory_order_acquire);
-        if (cur_after_join != wc::CoreLifecycleState::kStarting) {
+        join_loop_thread_locked(core, life_lock);
+        if (core->lifecycle_state.load(std::memory_order_acquire) !=
+            wc::CoreLifecycleState::kStarting) {
             return WC_ERR_STATE;
         }
     }
@@ -1120,20 +1127,10 @@ WC_EXPORT void wc_stop(wc_core_t* core) {
     if (state == wc::CoreLifecycleState::kCreated ||
         state == wc::CoreLifecycleState::kStopped ||
         state == wc::CoreLifecycleState::kDestroyed) {
-        if (core->loop_thread.joinable()) {
-            core->stop_in_progress = true;
-            std::thread thread_to_join = std::move(core->loop_thread);
-            life_lock.unlock();
-            thread_to_join.join();
-            life_lock.lock();
-            core->loop_thread_id.store(std::thread::id{}, std::memory_order_release);
-            core->stop_in_progress = false;
-            core->lifecycle_cv.notify_all();
-        }
+        join_loop_thread_locked(core, life_lock);
         return;
     }
 
-    core->stop_in_progress = true;
     {
         std::lock_guard<std::mutex> push_lock(core->cmd_push_mtx);
         core->lifecycle_state.store(wc::CoreLifecycleState::kStopping,
@@ -1145,22 +1142,8 @@ WC_EXPORT void wc_stop(wc_core_t* core) {
         }
         core->wakeup.notify();
     }
-    {
-        std::lock_guard<std::mutex> in_lock(core->input_push_mtx);
-        (void)in_lock;
-    }
-    {
-        std::lock_guard<std::mutex> txt_lock(core->text_queue_mtx);
-        (void)txt_lock;
-    }
 
-    std::thread thread_to_join = std::move(core->loop_thread);
-    life_lock.unlock();
-    if (thread_to_join.joinable()) {
-        thread_to_join.join();
-    }
-    life_lock.lock();
-    core->loop_thread_id.store(std::thread::id{}, std::memory_order_release);
+    join_loop_thread_locked(core, life_lock);
     core->running.store(false, std::memory_order_release);
     {
         std::lock_guard<std::mutex> in_lock(core->input_push_mtx);
@@ -1172,7 +1155,6 @@ WC_EXPORT void wc_stop(wc_core_t* core) {
     }
     core->lifecycle_state.store(wc::CoreLifecycleState::kStopped,
                                 std::memory_order_release);
-    core->stop_in_progress = false;
     core->lifecycle_cv.notify_all();
 }
 
@@ -1511,16 +1493,10 @@ WC_EXPORT void wc_unwatch_fd(wc_core_t* core, wc_fd_watch_t* watch) {
     }
     if (state == wc::CoreLifecycleState::kStopping) {
         if (core->loop_thread.joinable()) {
-            core->stop_in_progress = true;
-            std::thread thread_to_join = std::move(core->loop_thread);
-            life_lock.unlock();
-            thread_to_join.join();
-            life_lock.lock();
-            core->loop_thread_id.store(std::thread::id{}, std::memory_order_release);
+            join_loop_thread_locked(core, life_lock);
             core->running.store(false, std::memory_order_release);
             core->lifecycle_state.store(wc::CoreLifecycleState::kStopped,
                                         std::memory_order_release);
-            core->stop_in_progress = false;
             core->lifecycle_cv.notify_all();
         }
         detach_fd_watch(core, watch);

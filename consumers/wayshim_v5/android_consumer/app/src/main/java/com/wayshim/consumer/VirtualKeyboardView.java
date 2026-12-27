@@ -40,7 +40,6 @@ import java.util.Map;
 public class VirtualKeyboardView extends View {
 
     private static final String TAG = "VirtualKeyboard";
-    private static final String PREFS_NAME = "wayshim_settings";
     public static final String KEY_LANDSCAPE_SPLIT_ARC = "landscape_split_arc";
     private static final String KEY_SPLIT_LEFT_X = "keyboard_split_left_x_pct";
     private static final String KEY_SPLIT_LEFT_Y = "keyboard_split_left_y_pct";
@@ -188,11 +187,14 @@ public class VirtualKeyboardView extends View {
         }
     }
 
+    private SharedPreferences prefs() {
+        return AppSettingsStore.prefs(getContext());
+    }
+
     private void checkOrientationMode() {
         int orientation = getResources().getConfiguration().orientation;
         boolean isLandscape = (orientation == Configuration.ORIENTATION_LANDSCAPE);
-        boolean splitPref = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_LANDSCAPE_SPLIT_ARC, true);
+        boolean splitPref = prefs().getBoolean(KEY_LANDSCAPE_SPLIT_ARC, true);
         mIsSplitArcMode = isLandscape && splitPref;
         if (mIsSplitArcMode && !mSplitDragActive) {
             loadSplitOffsets();
@@ -200,7 +202,7 @@ public class VirtualKeyboardView extends View {
     }
 
     private void loadSplitOffsets() {
-        SharedPreferences p = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences p = prefs();
         mSplitLeftPctX = p.getFloat(KEY_SPLIT_LEFT_X, 0f);
         mSplitLeftPctY = p.getFloat(KEY_SPLIT_LEFT_Y, 0f);
         mSplitRightPctX = p.getFloat(KEY_SPLIT_RIGHT_X, 0f);
@@ -208,7 +210,7 @@ public class VirtualKeyboardView extends View {
     }
 
     private void saveSplitOffsets() {
-        getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        prefs().edit()
                 .putFloat(KEY_SPLIT_LEFT_X, mSplitLeftPctX)
                 .putFloat(KEY_SPLIT_LEFT_Y, mSplitLeftPctY)
                 .putFloat(KEY_SPLIT_RIGHT_X, mSplitRightPctX)
@@ -406,18 +408,15 @@ public class VirtualKeyboardView extends View {
     }
 
     public boolean isRightHanded() {
-        return "right".equals(getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_KEYBOARD_HANDEDNESS, "left"));
+        return "right".equals(prefs().getString(KEY_KEYBOARD_HANDEDNESS, "left"));
     }
 
     public boolean isTouchScrollEnabled() {
-        return getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean("enable_touch_scroll_pad", true);
+        return prefs().getBoolean("enable_touch_scroll_pad", true);
     }
 
     public int getKeyboardTheme() {
-        return getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getInt(KEY_KEYBOARD_THEME, THEME_FILLED);
+        return prefs().getInt(KEY_KEYBOARD_THEME, THEME_FILLED);
     }
 
     private void initArcKeys() {
@@ -425,7 +424,7 @@ public class VirtualKeyboardView extends View {
     }
 
     private void initTopWings() {
-        VirtualKeyboardKey.buildTopWings(getContext(), PREFS_NAME, mWingKeys);
+        VirtualKeyboardKey.buildTopWings(getContext(), mWingKeys);
     }
 
     @Override
@@ -474,7 +473,7 @@ public class VirtualKeyboardView extends View {
     }
 
     private void layoutSplitArc(int viewW, int viewH) {
-        SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences prefs = prefs();
         float density = getResources().getDisplayMetrics().density;
         VirtualKeyboardLayoutHelper.layoutSplitArc(
                 this, viewW, viewH, prefs, density, mSymbolLayer, isRightHanded(), isTouchScrollEnabled());
@@ -488,7 +487,7 @@ public class VirtualKeyboardView extends View {
         if (pw <= 0 || ph <= 0) return;
         float px = (getTranslationX() + getWidth() * 0.5f) / pw;
         float py = (getTranslationY() + getHeight() * 0.5f) / ph;
-        getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        prefs().edit()
                 .putFloat("keyboard_pos_x_pct", px)
                 .putFloat("keyboard_pos_y_pct", py)
                 .apply();
@@ -518,7 +517,7 @@ public class VirtualKeyboardView extends View {
                 post(this::setInitialPosition);
                 return;
             }
-            SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences prefs = prefs();
             float savedX = prefs.getFloat("keyboard_pos_x_pct", -1f);
             float savedY = prefs.getFloat("keyboard_pos_y_pct", -1f);
             float x, y;
@@ -774,8 +773,7 @@ public class VirtualKeyboardView extends View {
     }
 
     private boolean isHapticEnabled() {
-        return getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_HAPTIC_FEEDBACK, true);
+        return prefs().getBoolean(KEY_HAPTIC_FEEDBACK, true);
     }
 
     // ========== onTouchEvent ==========

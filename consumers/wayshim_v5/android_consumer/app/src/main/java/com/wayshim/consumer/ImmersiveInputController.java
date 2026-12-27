@@ -10,8 +10,6 @@ import android.widget.Toast;
  * making sure only one of them ever is.
  */
 final class ImmersiveInputController {
-    private static final String PREFS_NAME = "wayshim_settings";
-
     private final Context ctx;
     private final ImmersiveMode direct;
 
@@ -130,7 +128,7 @@ final class ImmersiveInputController {
     }
 
     private SharedPreferences prefs() {
-        return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return AppSettingsStore.prefs(ctx);
     }
 
     private void toast(int stringRes) {

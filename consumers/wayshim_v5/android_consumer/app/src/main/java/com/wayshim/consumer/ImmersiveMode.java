@@ -51,7 +51,6 @@ import java.util.Arrays;
  */
 final class ImmersiveMode implements InputGrabTransport.Listener {
     private static final String TAG = "Wayshim";
-    private static final String PREFS_NAME = "wayshim_settings";
 
     static final String KEY_ENABLED  = "immersive_enabled";
     /**
@@ -277,7 +276,7 @@ final class ImmersiveMode implements InputGrabTransport.Listener {
     // ---- settings --------------------------------------------------------
 
     private SharedPreferences prefs() {
-        return ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return AppSettingsStore.prefs(ctx);
     }
 
     private boolean isEnabled() {

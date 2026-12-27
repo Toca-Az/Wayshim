@@ -31,7 +31,6 @@ import java.util.List;
 public final class KeyboardWingsDialog {
 
     private static final String TAG = "KeyboardWings";
-    private static final String PREFS_NAME = "wayshim_settings";
     private static final String KEY_WINGS = VirtualKeyboardView.KEY_SPLIT_ARC_TOP_WINGS;
 
     private static final String[] LEFT_WING_DEFAULTS =

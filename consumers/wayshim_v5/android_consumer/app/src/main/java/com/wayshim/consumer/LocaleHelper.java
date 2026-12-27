@@ -22,7 +22,7 @@ final class LocaleHelper {
 
     static String getSavedLanguage(Context context) {
         if (context == null) return LANG_SYSTEM;
-        SharedPreferences prefs = context.getSharedPreferences("wayshim_settings", Context.MODE_PRIVATE);
+        SharedPreferences prefs = AppSettingsStore.prefs(context);
         String lang = prefs.getString(KEY_APP_LANGUAGE, LANG_SYSTEM);
         return lang != null ? lang : LANG_SYSTEM;
     }

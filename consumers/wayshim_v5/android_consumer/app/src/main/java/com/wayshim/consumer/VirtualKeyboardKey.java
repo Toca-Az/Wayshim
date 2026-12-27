@@ -130,7 +130,7 @@ final class VirtualKeyboardKey {
         }
     }
 
-    static void buildTopWings(Context ctx, String prefsName, List<VirtualKeyboardKey> out) {
+    static void buildTopWings(Context ctx, List<VirtualKeyboardKey> out) {
         out.clear();
         String[] leftDefLabels = {"ESC", "TAB", "CTRL", "ALT", "SHIFT", "SUPER"};
         int[] leftDefCodes = {KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_TAB,
@@ -142,7 +142,7 @@ final class VirtualKeyboardKey {
                 KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_DPAD_LEFT,
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT};
 
-        SharedPreferences prefs = ctx.getSharedPreferences(prefsName, Context.MODE_PRIVATE);
+        SharedPreferences prefs = AppSettingsStore.prefs(ctx);
         String customJson = prefs.getString(VirtualKeyboardView.KEY_SPLIT_ARC_TOP_WINGS, null);
         Map<Integer, String> customLabels = new HashMap<>();
         Map<Integer, HudAction> customActions = new HashMap<>();

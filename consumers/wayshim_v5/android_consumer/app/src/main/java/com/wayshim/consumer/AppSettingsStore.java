@@ -75,6 +75,11 @@ public final class AppSettingsStore {
         return new AppSettingsStore(context);
     }
 
+    public static SharedPreferences prefs(Context context) {
+        Context app = context.getApplicationContext();
+        return (app != null ? app : context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
     public SharedPreferences raw() {
         return prefs;
     }

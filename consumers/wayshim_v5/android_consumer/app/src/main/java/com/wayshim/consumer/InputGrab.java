@@ -406,8 +406,7 @@ final class InputGrab implements InputGrabTransport {
             return false;
         }
         final String androidKeysArgument = KeyboardKeyPolicy.serializeAndroidKeysArg(
-                KeyboardKeyPolicy.androidPassthroughCodes(
-                        context.getSharedPreferences("wayshim_settings", Context.MODE_PRIVATE)));
+                KeyboardKeyPolicy.androidPassthroughCodes(AppSettingsStore.prefs(context)));
 
         killToken = Long.toHexString(SystemClock.elapsedRealtimeNanos())
                 + Integer.toHexString(System.identityHashCode(this));

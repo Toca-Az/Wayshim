@@ -16,10 +16,7 @@ import java.util.Set;
  * container preferences across restarts.
  */
 public final class ContainerSessionStore {
-    public static final String PREFS_NAME = "wayshim_settings";
     public static final String DEFAULT_CONTAINER_ID = "default";
-
-    private static final String KEY_SOCKET_PATH = "socket_path";
 
     private static volatile String sActiveContainerId = null;
     private static final Set<String> sDisabledContainers =
@@ -67,8 +64,8 @@ public final class ContainerSessionStore {
         String id = (containerId == null || containerId.trim().isEmpty())
                 ? DEFAULT_CONTAINER_ID : containerId.trim();
         if (DEFAULT_CONTAINER_ID.equals(id)) {
-            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            String manual = prefs.getString(KEY_SOCKET_PATH, "");
+            SharedPreferences prefs = AppSettingsStore.prefs(ctx);
+            String manual = prefs.getString(AppSettingsStore.KEY_SOCKET_PATH, "");
             if (manual != null && !manual.trim().isEmpty()) {
                 return manual.trim();
             }
@@ -149,8 +146,8 @@ public final class ContainerSessionStore {
         }
         Collections.sort(sortedNamed, String.CASE_INSENSITIVE_ORDER);
         List<String> result = new ArrayList<>(sortedNamed.size() + 1);
-        SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String manual = prefs.getString(KEY_SOCKET_PATH, "");
+        SharedPreferences prefs = AppSettingsStore.prefs(ctx);
+        String manual = prefs.getString(AppSettingsStore.KEY_SOCKET_PATH, "");
         if (sortedNamed.isEmpty() || (manual != null && !manual.trim().isEmpty())) {
             result.add(DEFAULT_CONTAINER_ID);
         }

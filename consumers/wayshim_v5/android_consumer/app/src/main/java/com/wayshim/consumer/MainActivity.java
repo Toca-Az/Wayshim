@@ -117,7 +117,7 @@ public class MainActivity extends Activity
                 @Override public Context getContext() { return MainActivity.this; }
                 @Override public SharedPreferences getPrefs() {
                     return settingsStore != null ? settingsStore.raw()
-                            : getSharedPreferences(AppSettingsStore.PREFS_NAME, MODE_PRIVATE);
+                            : AppSettingsStore.prefs(MainActivity.this);
                 }
                 @Override public Native getNative() { return MainActivity.this.getNative(); }
                 @Override public ImmersiveInputController getImmersive() { return immersive; }
@@ -930,7 +930,7 @@ public class MainActivity extends Activity
     @Override
     public Touchpad newGrabbedPad() {
         Touchpad pad = inputBridge.newGrabbedPad(this, settingsStore != null ? settingsStore.raw()
-                : getSharedPreferences(AppSettingsStore.PREFS_NAME, MODE_PRIVATE));
+                : AppSettingsStore.prefs(this));
         pad.setOutputSize(pointerViewWidth(), pointerViewHeight());
         return pad;
     }

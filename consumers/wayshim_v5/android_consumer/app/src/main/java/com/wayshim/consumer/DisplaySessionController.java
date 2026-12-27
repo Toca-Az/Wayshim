@@ -79,24 +79,9 @@ public final class DisplaySessionController {
             if (sessionService.isHostRecoveryPending()) {
                 return;
             }
-            DisplaySessionService.SessionEntry entry =
-                    sessionService.acquireSession(resolveSocketPath());
-            boundSocketPath = entry.socketPath;
-            nativeHandle = entry.nativeHandle;
-            clipboard = entry.clipboard;
-            applyConnectionConfig();
-            sessionService.syncConfiguredSessions();
             switchSessionIfNeeded();
-            if (act.hasWindowFocus() && clipboard != null) {
-                clipboard.pushClipboard();
-            }
             SurfaceView sv = host.getSurfaceView();
             if (host.isSurfaceReady() && sv != null) {
-                int vw = host.getViewWidth();
-                int vh = host.getViewHeight();
-                if (vw > 0 && vh > 0 && nativeHandle != null) {
-                    nativeHandle.setScreenSize(vw, vh);
-                }
                 scheduleReconnect(sv.getHolder());
             }
         }
@@ -120,11 +105,7 @@ public final class DisplaySessionController {
             }
             if (sessionService.isHostRecoveryPending()) {
                 cancelPendingReconnect();
-                nativeHandle = null;
-                clipboard = null;
-                boundSocketPath = null;
-                connectedW = 0;
-                connectedH = 0;
+                clearBoundSession();
                 return;
             }
             if (!this.host.isSecondaryWindow()
@@ -178,13 +159,20 @@ public final class DisplaySessionController {
         sessionBound = act.bindService(sessionIntent, serviceConnection, Context.BIND_AUTO_CREATE);
     }
 
+    private void clearBoundSession() {
+        nativeHandle = null;
+        clipboard = null;
+        boundSocketPath = null;
+        connectedW = 0;
+        connectedH = 0;
+    }
+
     public void unbind() {
         cancelPendingReconnect();
         if (nativeHandle != null) {
             nativeHandle.setActivityTarget(null);
-            nativeHandle = null;
         }
-        clipboard = null;
+        clearBoundSession();
         if (sessionService != null) {
             sessionService.removeSessionStateListener(sessionStateListener);
         }

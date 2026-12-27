@@ -34,15 +34,15 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class WayshimRootHost {
     private static final String TAG = "WayshimRootHost";
 
-    /** Guards {@link Native} lifetime against concurrent Binder RPCs and TX_DESTROY. */
+    /** Guards native handle lifetime against concurrent Binder RPCs and TX_DESTROY. */
     private static final class SessionEntry {
-        final Native nativeInstance;
+        final long nativeHandle;
         final WayshimHostBridge.ChunkAssembler clipAssembler = new WayshimHostBridge.ChunkAssembler();
         int inFlight = 0;
         boolean closing = false;
 
-        SessionEntry(Native nativeInstance) {
-            this.nativeInstance = nativeInstance;
+        SessionEntry(long nativeHandle) {
+            this.nativeHandle = nativeHandle;
         }
     }
 
@@ -74,7 +74,6 @@ public final class WayshimRootHost {
 
         Looper.prepareMainLooper();
         try {
-            Native.markInHostProcess();
             System.load(libDir + "/libwayshim_consumer.so");
             WayshimRootHost host = new WayshimRootHost(clientUid);
             host.run(authority, token);
@@ -217,7 +216,9 @@ public final class WayshimRootHost {
             Thread.currentThread().interrupt();
         }
         entry.clipAssembler.clear();
-        entry.nativeInstance.destroy();
+        if (entry.nativeHandle != 0L) {
+            Native.nativeDestroy(entry.nativeHandle);
+        }
     }
 
     private void shutdownAll() {
@@ -363,14 +364,17 @@ public final class WayshimRootHost {
                 return true;
             }
             if (code == WayshimHostBridge.TX_CREATE) {
-                Native n = new Native();
-                SessionEntry entry = new SessionEntry(n);
+                long handle = Native.nativeCreate();
+                SessionEntry entry = new SessionEntry(handle);
                 long id;
                 synchronized (WayshimRootHost.this) {
                     id = nextSessionId++;
                     sessions.put(id, entry);
                 }
-                n.setStateTarget(() -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
+                if (handle != 0L) {
+                    Native.nativeSetStateTarget(handle,
+                            () -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
+                }
                 reply.writeNoException();
                 reply.writeLong(id);
                 return true;
@@ -390,7 +394,7 @@ public final class WayshimRootHost {
             long id = data.readLong();
             SessionEntry entry = acquireSession(id);
             try {
-                Native n = entry != null ? entry.nativeInstance : null;
+                long h = entry != null ? entry.nativeHandle : 0L;
                 switch (code) {
                     case WayshimHostBridge.TX_CONFIGURE: {
                         String socketPath = data.readString();
@@ -402,8 +406,8 @@ public final class WayshimRootHost {
                         String topAppStops = data.readString();
                         boolean hdrEnabled = data.readInt() != 0;
                         boolean hdr10Supported = data.readInt() != 0;
-                        if (n != null) {
-                            n.configure(socketPath, useRoot, helperPath, bridgePath,
+                        if (h != 0L) {
+                            Native.nativeConfigure(h, socketPath, useRoot, helperPath, bridgePath,
                                     topAppEnable, topAppPath, topAppStops, hdrEnabled, hdr10Supported);
                         }
                         reply.writeNoException();
@@ -415,10 +419,10 @@ public final class WayshimRootHost {
                         try {
                             boolean hasClip = data.readInt() != 0;
                             boolean hasAct = data.readInt() != 0;
-                            if (n != null) {
+                            if (h != 0L) {
                                 Object clipTarget = hasClip ? new RemoteClipboardTarget(id) : null;
                                 Object actTarget = hasAct ? new RemoteActivityTarget(id) : null;
-                                n.start(surface, sc, clipTarget, actTarget);
+                                Native.nativeStart(h, surface, sc, clipTarget, actTarget);
                             }
                         } finally {
                             if (surface != null) surface.release();
@@ -428,57 +432,57 @@ public final class WayshimRootHost {
                         return true;
                     }
                     case WayshimHostBridge.TX_STOP: {
-                        if (n != null) n.stop();
+                        if (h != 0L) Native.nativeStop(h);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_DETACH_SURFACE: {
-                        if (n != null) n.detachSurface();
+                        if (h != 0L) Native.nativeDetachSurface(h);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_HAS_ACTIVITY_TARGET: {
                         boolean hasAct = data.readInt() != 0;
-                        if (n != null) {
-                            n.setActivityTarget(hasAct ? new RemoteActivityTarget(id) : null);
+                        if (h != 0L) {
+                            Native.nativeSetActivityTarget(h, hasAct ? new RemoteActivityTarget(id) : null);
                         }
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_DISCONNECT_CLIENT: {
-                        if (n != null) n.disconnectClient();
+                        if (h != 0L) Native.nativeDisconnectClient(h);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_GET_CLIENT_PID: {
-                        int pid = n != null ? n.getClientPid() : 0;
+                        int pid = h != 0L ? Native.nativeGetClientPid(h) : 0;
                         reply.writeNoException();
                         reply.writeInt(pid);
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_FOCUSED: {
                         boolean focused = data.readInt() != 0;
-                        if (n != null) n.setFocused(focused);
+                        if (h != 0L) Native.nativeSetFocused(h, focused);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_CUSTOM_RES: {
                         int w = data.readInt();
-                        int h = data.readInt();
-                        if (n != null) n.setCustomResolution(w, h);
+                        int hRes = data.readInt();
+                        if (h != 0L) Native.nativeSetCustomResolution(h, w, hRes);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_DISPLAY_SCALE: {
                         int scale = data.readInt();
-                        if (n != null) n.setDisplayScale(scale);
+                        if (h != 0L) Native.nativeSetDisplayScale(h, scale);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_SCREEN_SIZE: {
                         int w = data.readInt();
-                        int h = data.readInt();
-                        if (n != null) n.setScreenSize(w, h);
+                        int hScreen = data.readInt();
+                        if (h != 0L) Native.nativeSetScreenSize(h, w, hScreen);
                         reply.writeNoException();
                         return true;
                     }
@@ -487,39 +491,36 @@ public final class WayshimRootHost {
                         float x = data.readFloat();
                         float y = data.readFloat();
                         int pointerId = data.readInt();
-                        if (n != null) n.sendTouch(action, x, y, pointerId);
+                        if (h != 0L) Native.nativeSendTouch(h, action, x, y, pointerId);
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_TOUCH_FRAME: {
-                        if (n != null) n.sendTouchFrame();
+                        if (h != 0L) Native.nativeSendTouchFrame(h);
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_TOUCH_BATCH: {
                         int count = data.readInt();
                         boolean withFrame = data.readInt() != 0;
                         if (count > 0 && count <= WayshimHostBridge.MAX_TOUCH_BATCH) {
-                            int[] actions = new int[count];
-                            float[] xs = new float[count];
-                            float[] ys = new float[count];
-                            int[] ids = new int[count];
                             for (int i = 0; i < count; i++) {
-                                actions[i] = data.readInt();
-                                xs[i] = data.readFloat();
-                                ys[i] = data.readFloat();
-                                ids[i] = data.readInt();
+                                int action = data.readInt();
+                                float x = data.readFloat();
+                                float y = data.readFloat();
+                                int pointerId = data.readInt();
+                                if (h != 0L) Native.nativeSendTouch(h, action, x, y, pointerId);
                             }
-                            if (n != null) {
-                                n.sendTouchBatch(actions, xs, ys, ids, count, withFrame);
+                            if (withFrame && h != 0L) {
+                                Native.nativeSendTouchFrame(h);
                             }
-                        } else if (withFrame && n != null) {
-                            n.sendTouchFrame();
+                        } else if (withFrame && h != 0L) {
+                            Native.nativeSendTouchFrame(h);
                         }
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_KEY: {
                         int action = data.readInt();
                         int keycode = data.readInt();
-                        if (n != null) n.sendKey(action, keycode);
+                        if (h != 0L) Native.nativeSendKey(h, action, keycode);
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_MOUSE_MOTION: {
@@ -527,19 +528,19 @@ public final class WayshimRootHost {
                         float y = data.readFloat();
                         float dx = data.readFloat();
                         float dy = data.readFloat();
-                        if (n != null) n.sendMouseMotion(x, y, dx, dy);
+                        if (h != 0L) Native.nativeSendMouseMotion(h, x, y, dx, dy);
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_MOUSE_BUTTON: {
                         int button = data.readInt();
                         boolean pressed = data.readInt() != 0;
-                        if (n != null) n.sendMouseButton(button, pressed);
+                        if (h != 0L) Native.nativeSendMouseButton(h, button, pressed);
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_MOUSE_SCROLL: {
                         int axis = data.readInt();
                         float value = data.readFloat();
-                        if (n != null) n.sendMouseScroll(axis, value);
+                        if (h != 0L) Native.nativeSendMouseScroll(h, axis, value);
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_TABLET_SAMPLE: {
@@ -556,21 +557,21 @@ public final class WayshimRootHost {
                         int tflags = data.readInt();
                         int buttons = data.readInt();
                         long timeMsec = data.readLong();
-                        if (n != null) {
-                            n.sendTabletSample(toolId, toolType, capabilities, deviceId,
+                        if (h != 0L) {
+                            Native.nativeSendTabletSample(h, toolId, toolType, capabilities, deviceId,
                                     x, y, pressure, tiltX, tiltY, distance, tflags, buttons, timeMsec);
                         }
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_REFRESH_RATE: {
                         float hz = data.readFloat();
-                        if (n != null) n.setRefreshRate(hz);
+                        if (h != 0L) Native.nativeSetRefreshRate(h, hz);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SEND_CLIPBOARD: {
                         byte[] bytes = data.createByteArray();
-                        if (n != null) n.sendClipboard(bytes);
+                        if (h != 0L) Native.nativeSendClipboard(h, bytes);
                         reply.writeNoException();
                         return true;
                     }
@@ -579,10 +580,10 @@ public final class WayshimRootHost {
                         int totalLen = data.readInt();
                         int offset = data.readInt();
                         byte[] chunk = data.createByteArray();
-                        if (entry != null && n != null) {
+                        if (entry != null && h != 0L) {
                             byte[] full = entry.clipAssembler.accept(transferId, totalLen, offset, chunk);
                             if (full != null) {
-                                n.sendClipboard(full);
+                                Native.nativeSendClipboard(h, full);
                             }
                         }
                         reply.writeNoException();
@@ -590,26 +591,26 @@ public final class WayshimRootHost {
                     }
                     case WayshimHostBridge.TX_SEND_TEXT_INPUT: {
                         byte[] bytes = data.createByteArray();
-                        if (n != null) n.sendTextInput(bytes);
+                        if (h != 0L) Native.nativeSendTextInput(h, bytes);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_MIC_ENABLED: {
                         boolean enabled = data.readInt() != 0;
-                        if (n != null) n.setMicEnabled(enabled);
+                        if (h != 0L) Native.nativeSetMicEnabled(h, enabled);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_AUDIO_LATENCY: {
                         int spk = data.readInt();
                         int mic = data.readInt();
-                        if (n != null) n.setAudioLatency(spk, mic);
+                        if (h != 0L) Native.nativeSetAudioLatency(h, spk, mic);
                         reply.writeNoException();
                         return true;
                     }
                     case WayshimHostBridge.TX_SET_AUDIO_KEEPALIVE: {
                         boolean enabled = data.readInt() != 0;
-                        if (n != null) n.setAudioKeepalive(enabled);
+                        if (h != 0L) Native.nativeSetAudioKeepalive(h, enabled);
                         reply.writeNoException();
                         return true;
                     }

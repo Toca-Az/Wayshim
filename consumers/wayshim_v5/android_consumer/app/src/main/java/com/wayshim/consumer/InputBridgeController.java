@@ -53,17 +53,17 @@ final class InputBridgeController {
     private int lastTouchpadBtnPressed = 0;
     private int savedBS = 0;
 
-    final TabletBridge tabletBridge = new TabletBridge(new TabletBridge.Host() {
-        @Override public Native getNative() { return host.getNative(); }
-        @Override public float[] convertToNativeCoords(float x, float y) {
-            return InputBridgeController.this.convertToNativeCoords(x, y);
+    final TabletBridge tabletBridge = new TabletBridge(this);
+
+    Native getNative() {
+        return host.getNative();
+    }
+
+    void dispatchScreenTouchpad(MotionEvent event) {
+        if (screenTouchpad != null) {
+            screenTouchpad.onTouch(event);
         }
-        @Override public void dispatchScreenTouchpad(MotionEvent event) {
-            if (screenTouchpad != null) {
-                screenTouchpad.onTouch(event);
-            }
-        }
-    });
+    }
 
     private final TouchLedger forwardedTouches = new TouchLedger(new TouchLedger.Sender() {
         @Override public void touch(int action, int id, float x, float y) {

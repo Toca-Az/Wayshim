@@ -15,15 +15,9 @@ import java.util.Arrays;
  * multi-touch streams before they reach {@link Touchpad}.
  */
 final class TabletBridge {
-    interface Host {
-        Native getNative();
-        float[] convertToNativeCoords(float x, float y);
-        void dispatchScreenTouchpad(MotionEvent event);
-    }
-
     private static final int MAX_RAW_TABLET_DEVICES = 32;
 
-    private final Host host;
+    private final InputBridgeController controller;
     private final TabletInput tabletInput;
     private final InputManager.InputDeviceListener deviceListener;
     private InputManager inputManager;
@@ -31,10 +25,10 @@ final class TabletBridge {
     private final int[] rawTabletDeviceIds = new int[MAX_RAW_TABLET_DEVICES];
     private int nextRawTabletDeviceId = 1;
 
-    TabletBridge(Host host) {
-        this.host = host;
+    TabletBridge(InputBridgeController controller) {
+        this.controller = controller;
         this.tabletInput = new TabletInput(frame -> {
-            Native nativeHandle = host.getNative();
+            Native nativeHandle = controller.getNative();
             if (nativeHandle != null) {
                 nativeHandle.sendTabletSample(frame.toolId, frame.toolType, frame.capabilities,
                         frame.deviceId, frame.x, frame.y, frame.pressure,
@@ -97,9 +91,9 @@ final class TabletBridge {
 
     void onEvdevTabletSample(int helperDevice, EvdevTabletState.Sample sample,
                              float viewX, float viewY) {
-        if (host.getNative() == null || sample == null)
+        if (controller.getNative() == null || sample == null)
             return;
-        float[] nativeCoords = host.convertToNativeCoords(viewX, viewY);
+        float[] nativeCoords = controller.convertToNativeCoords(viewX, viewY);
         tabletInput.update(new TabletInput.Sample(rawTabletDeviceId(helperDevice),
                 sample.pointerId, sample.toolType, sample.capabilities,
                 nativeCoords[0], nativeCoords[1], sample.pressure,
@@ -169,14 +163,14 @@ final class TabletBridge {
 
     void dispatchTouchpadWithoutTablet(MotionEvent event) {
         if (!containsTabletPointer(event) || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-            host.dispatchScreenTouchpad(event);
+            controller.dispatchScreenTouchpad(event);
             return;
         }
         MotionEvent fingers = filterTabletPointers(event, false);
         if (fingers == null)
             return;
         try {
-            host.dispatchScreenTouchpad(fingers);
+            controller.dispatchScreenTouchpad(fingers);
         } finally {
             fingers.recycle();
         }
@@ -219,7 +213,7 @@ final class TabletBridge {
 
         float x = current ? event.getX(pointer) : event.getHistoricalX(pointer, history);
         float y = current ? event.getY(pointer) : event.getHistoricalY(pointer, history);
-        float[] nativeCoords = host.convertToNativeCoords(x, y);
+        float[] nativeCoords = controller.convertToNativeCoords(x, y);
 
         float tiltX = 0f;
         float tiltY = 0f;

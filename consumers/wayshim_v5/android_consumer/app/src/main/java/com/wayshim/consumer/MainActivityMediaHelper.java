@@ -19,7 +19,6 @@ final class MainActivityMediaHelper {
 
     private AudioManager mAudioManager;
     private AudioFocusRequest mAudioFocusRequest;
-    private boolean mCameraInited = false;
 
     void setupMediaAudio(Activity act) {
         act.setVolumeControlStream(AudioManager.STREAM_MUSIC);
@@ -53,66 +52,36 @@ final class MainActivityMediaHelper {
     }
 
     void resetCameraFlag() {
-        mCameraInited = false;
-    }
-
-    private static String computePrimaryCameraSocket(Activity act, String waylandSocketPath) {
-        String wl = (waylandSocketPath != null && !waylandSocketPath.trim().isEmpty())
-                ? waylandSocketPath.trim()
-                : new java.io.File(act.getCacheDir(), "wayland-0").getAbsolutePath();
-        int slash = wl.lastIndexOf('/');
-        String base = slash >= 0 ? wl.substring(slash + 1) : wl;
-        if (base.startsWith("wayland-") && !"wayland-0".equals(base) && base.length() > 8) {
-            // Only the primary non-suffixed wayland-0 socket hosts the shared camera bridge.
-            return null;
-        }
-        String dir = slash > 0 ? wl.substring(0, slash) : "/data/local/tmp";
-        return dir + "/wayshim-camera.sock";
+        // Process-wide camera lifecycle is owned by CameraServices and DisplaySessionService.
     }
 
     void applyCameraState(Activity act, AppSettingsStore store, String waylandSocketPath) {
         boolean want = store.isCameraEnabled();
         if (!want) {
-            if (mCameraInited) {
-                CameraServices.nativeDestroyCameraService();
-                mCameraInited = false;
-            }
+            CameraServices.syncEnabled(act, false, waylandSocketPath);
             return;
         }
-        String camSock = computePrimaryCameraSocket(act, waylandSocketPath);
-        if (camSock != null) {
-            CameraServices.nativeSetCameraSocketPath(camSock);
-        }
-        if (mCameraInited) return;
         if (act.checkSelfPermission(Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
-            CameraServices.nativeInitCameraService();
-            mCameraInited = true;
+            CameraServices.syncEnabled(act, true, waylandSocketPath);
         } else {
             act.requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
         }
     }
 
-    void applyAudioLatency(AppSettingsStore store, DisplaySessionController sessionController, Native n) {
-        if (sessionController == null) return;
-        sessionController.switchSessionIfNeeded();
+    void applyAudioLatency(AppSettingsStore store, Native n) {
         if (n != null) {
             n.setAudioLatency(store.getSpeakerLatencyMs(), store.getMicLatencyMs());
         }
     }
 
-    void applyAudioKeepalive(AppSettingsStore store, DisplaySessionController sessionController, Native n) {
-        if (sessionController == null) return;
-        sessionController.switchSessionIfNeeded();
+    void applyAudioKeepalive(AppSettingsStore store, Native n) {
         if (n != null) {
             n.setAudioKeepalive(store.isAudioKeepalive());
         }
     }
 
-    void applyMicState(Activity act, AppSettingsStore store,
-                       DisplaySessionController sessionController, Native n) {
-        if (sessionController == null) return;
-        sessionController.switchSessionIfNeeded();
+    void applyMicState(Activity act, AppSettingsStore store, Native n) {
         if (n == null) return;
         if (!store.isMicEnabled()) {
             n.setMicEnabled(false);
@@ -135,9 +104,8 @@ final class MainActivityMediaHelper {
         } else if (requestCode == REQ_CAMERA) {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted && !mCameraInited && store.isCameraEnabled()) {
-                CameraServices.nativeInitCameraService();
-                mCameraInited = true;
+            if (granted && store.isCameraEnabled()) {
+                CameraServices.syncEnabled(act, true, null);
             }
         }
     }

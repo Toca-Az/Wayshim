@@ -25,8 +25,8 @@ final class ImmersiveInputController {
 
     /**
      * Attempts one automatic entry after the host has focus and a surface.
-     * False asks the host to retry: Gold may still be publishing its output, or
-     * the previous foreground session may still be releasing its helper.
+     * False asks the host to retry while the previous foreground session is
+     * still releasing its helper.
      * A submitted start is attempted only once; helper failures keep their normal
      * diagnostics instead of producing a loop of root requests and toasts.
      */
@@ -43,7 +43,7 @@ final class ImmersiveInputController {
         if (isActive())
             return true;
         runningSource = current;
-        direct.startWith(null, null, current);
+        direct.startWith(null, current);
         return true;
     }
 
@@ -100,7 +100,7 @@ final class ImmersiveInputController {
      * Start one helper with the selected source, then announce the session.
      */
     private void startSession(ImmersiveInputSource source, int toggleScanCode) {
-        boolean started = direct.startWith(null, null, source, toggleScanCode);
+        boolean started = direct.startWith(null, source, toggleScanCode);
         if (!started)
             return;
         direct.announceWhenReady(getString(R.string.immersive_entering_mode, sourceLabel(source)));

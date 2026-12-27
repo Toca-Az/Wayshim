@@ -16,21 +16,6 @@ import java.util.Arrays;
  */
 final class InputBridgeController {
 
-    interface Host {
-        Native getNative();
-        View getRootView();
-        CapturedPointerController getPointerController();
-        DisplaySessionController getSessionController();
-        int getViewWidth();
-        int getViewHeight();
-        float getSurfaceOffsetX();
-        float getSurfaceOffsetY();
-        float getSurfaceScale();
-        int getPointerViewWidth();
-        int getPointerViewHeight();
-        void relayout();
-    }
-
     private static final int CLASSIFICATION_TWO_FINGER_SWIPE = 3;
     private static final int CLASSIFICATION_MULTI_FINGER_SWIPE = 4;
     private static final int CLASSIFICATION_PINCH = 5;
@@ -43,7 +28,9 @@ final class InputBridgeController {
             {MotionEvent.BUTTON_FORWARD, 0x114},   // BTN_EXTRA
     };
 
-    private final Host host;
+    private final DisplayViewport viewport;
+    private final DisplaySessionController sessionController;
+    private final CapturedPointerController pointerController;
     private Touchpad screenTouchpad;
     private boolean isTouchpadMode = false;
     private boolean disableMultiFingerGestures = false;
@@ -56,7 +43,7 @@ final class InputBridgeController {
     final TabletBridge tabletBridge = new TabletBridge(this);
 
     Native getNative() {
-        return host.getNative();
+        return sessionController.getNative();
     }
 
     void dispatchScreenTouchpad(MotionEvent event) {
@@ -67,28 +54,32 @@ final class InputBridgeController {
 
     private final TouchLedger forwardedTouches = new TouchLedger(new TouchLedger.Sender() {
         @Override public void touch(int action, int id, float x, float y) {
-            Native n = host.getNative();
+            Native n = sessionController.getNative();
             if (n != null) n.sendTouch(action, x, y, id);
         }
         @Override public void frame() {
-            Native n = host.getNative();
+            Native n = sessionController.getNative();
             if (n != null) n.sendTouchFrame();
         }
         @Override public void touchBatch(int[] actions, float[] xs, float[] ys, int[] ids,
                                          int count, boolean withFrame) {
-            Native n = host.getNative();
+            Native n = sessionController.getNative();
             if (n != null) n.sendTouchBatch(actions, xs, ys, ids, count, withFrame);
         }
     });
 
-    InputBridgeController(Host host) {
-        this.host = host;
+    InputBridgeController(DisplayViewport viewport,
+                          DisplaySessionController sessionController,
+                          CapturedPointerController pointerController) {
+        this.viewport = viewport;
+        this.sessionController = sessionController;
+        this.pointerController = pointerController;
     }
 
     void initTouchpads(Context ctx, SharedPreferences prefs) {
         isTouchpadMode = prefs.getBoolean(AppSettingsStore.KEY_TOUCHPAD_MODE, false);
         screenTouchpad = new Touchpad(ctx, new TouchpadOutput(true), true);
-        host.getPointerController().initTouchpad(new Touchpad(ctx, new TouchpadOutput(false), false));
+        pointerController.initTouchpad(new Touchpad(ctx, new TouchpadOutput(false), false));
         applyTouchpadPrefs(prefs);
     }
 
@@ -112,10 +103,9 @@ final class InputBridgeController {
                 Math.min(5.0f, prefs.getFloat(AppSettingsStore.KEY_SCROLL_SPEED, Touchpad.DEFAULT_SCROLL_SPEED)));
         touchpadScrollReversed = prefs.getBoolean(AppSettingsStore.KEY_SCROLL_REVERSE, false);
         disableMultiFingerGestures = prefs.getBoolean(AppSettingsStore.KEY_DISABLE_MULTI_FINGER_GESTURES, false);
-        CapturedPointerController pointer = host.getPointerController();
-        pointer.applyPrefs(prefs, capturedTouchpadAccel, evdevMouseSpeed, pointerAccelEnabled);
+        pointerController.applyPrefs(prefs, capturedTouchpadAccel, evdevMouseSpeed, pointerAccelEnabled);
         applyTouchpadPrefs(prefs, screenTouchpad);
-        applyTouchpadPrefs(prefs, pointer.getCapturedTouchpad());
+        applyTouchpadPrefs(prefs, pointerController.getCapturedTouchpad());
     }
 
     private void applyTouchpadPrefs(SharedPreferences prefs, Touchpad pad) {
@@ -138,20 +128,20 @@ final class InputBridgeController {
     }
 
     void updateTouchpadBounds(MotionEvent capturedEvent) {
-        int width = host.getPointerViewWidth();
-        int height = host.getPointerViewHeight();
+        int width = viewport.pointerViewWidth();
+        int height = viewport.pointerViewHeight();
         if (screenTouchpad != null) {
             screenTouchpad.setInputBounds(0f, 0f, width, height);
             screenTouchpad.setOutputSize(width, height);
         }
-        host.getPointerController().updateCapturedTouchpadBounds(capturedEvent, width, height);
+        pointerController.updateCapturedTouchpadBounds(capturedEvent, width, height);
     }
 
     void onPointerCaptureChanged(boolean hasCapture) {
         tabletBridge.cancelAll(SystemClock.uptimeMillis());
         if (!hasCapture) {
             releaseAllMouseButtons();
-            host.getPointerController().resetCapturedTouchpadGesture();
+            pointerController.resetCapturedTouchpadGesture();
         }
     }
 
@@ -178,11 +168,10 @@ final class InputBridgeController {
         }
         tabletBridge.handleTabletMotionEvent(event);
         boolean mouseEvent = isMouseEvent(event);
-        CapturedPointerController pointer = host.getPointerController();
-        View root = host.getRootView();
+        View root = viewport.getRoot();
         if (mouseEvent && event.getActionMasked() == MotionEvent.ACTION_DOWN
-                && pointer.pointerCaptureWanted() && root != null && !root.hasPointerCapture()) {
-            pointer.requestPointerCaptureAfterClick();
+                && pointerController.pointerCaptureWanted() && root != null && !root.hasPointerCapture()) {
+            pointerController.requestPointerCaptureAfterClick();
         }
 
         if (isTouchpadMode && !mouseEvent) {
@@ -209,16 +198,15 @@ final class InputBridgeController {
         }
         if (isMouseEvent(event)) {
             int action = event.getActionMasked();
-            CapturedPointerController pointer = host.getPointerController();
-            View root = host.getRootView();
+            View root = viewport.getRoot();
             if (action == MotionEvent.ACTION_BUTTON_PRESS
-                    && pointer.pointerCaptureWanted() && root != null && !root.hasPointerCapture()) {
-                pointer.requestPointerCaptureAfterClick();
+                    && pointerController.pointerCaptureWanted() && root != null && !root.hasPointerCapture()) {
+                pointerController.requestPointerCaptureAfterClick();
             }
             if (action == MotionEvent.ACTION_HOVER_MOVE) {
                 float[] nativeCoords = convertToNativeCoords(event.getX(), event.getY());
-                pointer.setPointerPosition(event.getX(), event.getY());
-                Native n = host.getNative();
+                pointerController.setPointerPosition(event.getX(), event.getY());
+                Native n = sessionController.getNative();
                 if (n != null) {
                     n.sendMouseMotion(nativeCoords[0], nativeCoords[1],
                             event.getAxisValue(MotionEvent.AXIS_RELATIVE_X),
@@ -229,7 +217,7 @@ final class InputBridgeController {
             if (action == MotionEvent.ACTION_SCROLL) {
                 float vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
                 float hScroll = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
-                Native n = host.getNative();
+                Native n = sessionController.getNative();
                 if (n != null) {
                     if (vScroll != 0) n.sendMouseScroll(0, -vScroll * 10);
                     if (hScroll != 0) n.sendMouseScroll(1, hScroll * 10);
@@ -249,7 +237,7 @@ final class InputBridgeController {
     }
 
     void updateMouseButtonState(int currentBS) {
-        Native n = host.getNative();
+        Native n = sessionController.getNative();
         for (int[] btn : BUTTON_MAP) {
             boolean wasDown = (savedBS & btn[0]) != 0;
             boolean isDown = (currentBS & btn[0]) != 0;
@@ -266,7 +254,7 @@ final class InputBridgeController {
         int action = event.getActionMasked();
         int bs = event.getButtonState();
         if (action == MotionEvent.ACTION_BUTTON_PRESS) {
-            int wire = host.getPointerController().clickpadButton(event);
+            int wire = pointerController.clickpadButton(event);
             lastTouchpadBtnPressed = (wire == 0x111)
                     ? MotionEvent.BUTTON_SECONDARY : MotionEvent.BUTTON_PRIMARY;
             bs &= ~(MotionEvent.BUTTON_PRIMARY | MotionEvent.BUTTON_SECONDARY);
@@ -283,7 +271,7 @@ final class InputBridgeController {
 
     void releaseAllMouseButtons() {
         if (savedBS == 0) return;
-        Native n = host.getNative();
+        Native n = sessionController.getNative();
         for (int[] btn : BUTTON_MAP) {
             if ((savedBS & btn[0]) != 0 && n != null) n.sendMouseButton(btn[1], false);
         }
@@ -296,11 +284,10 @@ final class InputBridgeController {
     }
 
     float touchpadScrollScale() {
-        DisplaySessionController sc = host.getSessionController();
-        boolean stretch = sc == null || sc.isAutoStretch();
-        int customH = sc != null ? sc.getCustomScreenHeight() : 0;
-        int vh = host.getViewHeight();
-        float scale = host.getSurfaceScale();
+        boolean stretch = sessionController == null || sessionController.isAutoStretch();
+        int customH = sessionController != null ? sessionController.getCustomScreenHeight() : 0;
+        int vh = viewport.getViewHeight();
+        float scale = viewport.getSurfaceScale();
         float nativeScale = stretch
                 ? ((customH > 0 && vh > 0) ? (float) customH / vh : 0.5f)
                 : (scale > 0f ? (1.0f / scale) : 0.5f);
@@ -309,18 +296,7 @@ final class InputBridgeController {
     }
 
     float[] convertToNativeCoords(float x, float y) {
-        DisplaySessionController sc = host.getSessionController();
-        boolean stretch = sc == null || sc.isAutoStretch();
-        int customW = sc != null ? sc.getCustomScreenWidth() : 0;
-        View root = host.getRootView();
-        if (!stretch && customW > 0 && host.getSurfaceScale() == 1f
-                && root != null && root.getWidth() > 0 && root.getWidth() != customW) {
-            host.relayout();
-        }
-        float scaleX = nativeScaleX();
-        float scaleY = nativeScaleY();
-        if (stretch) return new float[]{x * scaleX, y * scaleY};
-        return new float[]{(x - host.getSurfaceOffsetX()) * scaleX, (y - host.getSurfaceOffsetY()) * scaleY};
+        return viewport.convertToNativeCoords(x, y);
     }
 
     private boolean isMouseEvent(MotionEvent event) {
@@ -343,16 +319,16 @@ final class InputBridgeController {
             dy = (event.getY() - event.getHistoricalY(0, last)) * nativeScaleY();
         }
         if (Float.isFinite(event.getX()) && Float.isFinite(event.getY())) {
-            host.getPointerController().setPointerPosition(event.getX(), event.getY());
+            pointerController.setPointerPosition(event.getX(), event.getY());
         }
-        Native n = host.getNative();
+        Native n = sessionController.getNative();
         if (n != null) n.sendMouseMotion(nativeCoords[0], nativeCoords[1], dx, dy);
         updateMouseButtonStateFromEvent(event);
         return true;
     }
 
     private boolean handleTouchpadScroll(MotionEvent event) {
-        Native n = host.getNative();
+        Native n = sessionController.getNative();
         if (n == null) return true;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_MOVE) {
@@ -414,21 +390,11 @@ final class InputBridgeController {
     }
 
     private float nativeScaleX() {
-        DisplaySessionController sc = host.getSessionController();
-        boolean stretch = sc == null || sc.isAutoStretch();
-        int customW = sc != null ? sc.getCustomScreenWidth() : 0;
-        if (!stretch) return 1.0f / host.getSurfaceScale();
-        int vw = host.getViewWidth();
-        return (customW > 0 && vw > 0) ? (float) customW / vw : 1.0f;
+        return viewport.nativeScaleX();
     }
 
     private float nativeScaleY() {
-        DisplaySessionController sc = host.getSessionController();
-        boolean stretch = sc == null || sc.isAutoStretch();
-        int customH = sc != null ? sc.getCustomScreenHeight() : 0;
-        if (!stretch) return 1.0f / host.getSurfaceScale();
-        int vh = host.getViewHeight();
-        return (customH > 0 && vh > 0) ? (float) customH / vh : 1.0f;
+        return viewport.nativeScaleY();
     }
 
     private final class TouchpadOutput implements Touchpad.Output {
@@ -440,16 +406,16 @@ final class InputBridgeController {
         }
 
         @Override public void onMotion(float dx, float dy) {
-            if (emitMotion) host.getPointerController().movePointerBy(dx, dy);
+            if (emitMotion) pointerController.movePointerBy(dx, dy);
         }
 
         @Override public void onScroll(int axis, float value) {
-            Native n = host.getNative();
+            Native n = sessionController.getNative();
             if (n != null) n.sendMouseScroll(axis, value);
         }
 
         @Override public void onButton(int button, boolean pressed) {
-            Native n = host.getNative();
+            Native n = sessionController.getNative();
             if (n != null) n.sendMouseButton(button, pressed);
         }
 
@@ -459,7 +425,7 @@ final class InputBridgeController {
         }
 
         @Override public void onTouchFrame() {
-            final Native n = host.getNative();
+            final Native n = sessionController.getNative();
             batch.flush(n == null ? null : new TouchLedger.Sender() {
                 @Override public void touch(int action, int id, float x, float y) {
                     n.sendTouch(action, x, y, id);
@@ -472,7 +438,7 @@ final class InputBridgeController {
             });
         }
 
-        @Override public float cursorX() { return host.getPointerController().getPointerX(); }
-        @Override public float cursorY() { return host.getPointerController().getPointerY(); }
+        @Override public float cursorX() { return pointerController.getPointerX(); }
+        @Override public float cursorY() { return pointerController.getPointerY(); }
     }
 }

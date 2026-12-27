@@ -385,21 +385,17 @@ final class ImmersiveMode implements InputGrabTransport.Listener {
     }
 
     /**
-     * Starts a session, optionally restricted to a set of nodes and told which
-     * ones to keep away from.
+     * Starts a session, optionally restricted to a set of nodes.
      *
      * @param selectedNodes nodes to take, or null for auto-selection
-     * @param excludedNodes nodes Gold has confirmed it holds, or null
      */
     boolean startWith(java.util.Collection<String> selectedNodes,
-                      java.util.Collection<String> excludedNodes,
                       ImmersiveInputSource source) {
-        return startWith(selectedNodes, excludedNodes, source, boundScanCode());
+        return startWith(selectedNodes, source, boundScanCode());
     }
 
     /** The helper must watch the raw key that actually entered this session. */
     boolean startWith(java.util.Collection<String> selectedNodes,
-                      java.util.Collection<String> excludedNodes,
                       ImmersiveInputSource source, int toggleScanCode) {
         if (active || starting)
             return false;
@@ -429,7 +425,7 @@ final class ImmersiveMode implements InputGrabTransport.Listener {
                 LocalShortcuts.KEY_CLIP_DOWN_KEYCODE, LocalShortcuts.KEY_CLIP_DOWN_SCANCODE);
         clipDownMods = LocalShortcuts.resolveMods(p, LocalShortcuts.KEY_CLIP_DOWN_MODS);
         Log.i(TAG, "immersive toggle: configured=" + boundScanCode() + ", session=" + scan);
-        if (!grab.start(scan, selectedNodes, excludedNodes, source)) {
+        if (!grab.start(scan, selectedNodes, null, source)) {
             starting = false;
             toast(ctx.getString(R.string.immersive_failed));
             return false;

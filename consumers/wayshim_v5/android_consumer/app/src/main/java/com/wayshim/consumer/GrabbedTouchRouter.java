@@ -11,30 +11,32 @@ import java.util.HashSet;
  * (HUD / floating keyboard) and the desktop surface.
  */
 final class GrabbedTouchRouter {
-    interface Host {
-        boolean isImmersiveHudTouch();
-        boolean isOverlayControlAt(float x, float y);
-        View getRootView();
-        void dispatchTabletMotion(MotionEvent ev);
-        void dispatchDesktopTouch(MotionEvent ev);
-    }
-
-    private final Host host;
+    private final DisplayViewport viewport;
+    private final InputBridgeController inputBridge;
+    private final MainActivityOverlayHelper overlayHelper;
+    private boolean immersiveHudTouch = ImmersiveMode.DEFAULT_HUD_TOUCH;
     // Pointer ids of the grabbed evdev stream that belong to the HUD or the
     // floating keyboard rather than to the desktop.
     private final HashSet<Integer> overlayPointers = new HashSet<>();
 
-    GrabbedTouchRouter(Host host) {
-        this.host = host;
+    GrabbedTouchRouter(DisplayViewport viewport, InputBridgeController inputBridge,
+                       MainActivityOverlayHelper overlayHelper) {
+        this.viewport = viewport;
+        this.inputBridge = inputBridge;
+        this.overlayHelper = overlayHelper;
+    }
+
+    void setImmersiveHudTouch(boolean enabled) {
+        this.immersiveHudTouch = enabled;
     }
 
     void routeGrabbedTouch(MotionEvent ev) {
-        host.dispatchTabletMotion(ev);
-        if (!host.isImmersiveHudTouch()) {
+        inputBridge.tabletBridge.handleTabletMotionEvent(ev);
+        if (!immersiveHudTouch) {
             // Setting off: the grabbed stream belongs to the desktop alone,
             // exactly like it did before the HUD could be reached here.
             overlayPointers.clear();
-            host.dispatchDesktopTouch(ev);
+            inputBridge.dispatchDesktopTouch(ev);
             return;
         }
         final int action = ev.getActionMasked();
@@ -45,7 +47,7 @@ final class GrabbedTouchRouter {
 
         if (isDown) {
             if (!TabletBridge.isTabletTool(ev.getToolType(index))
-                    && host.isOverlayControlAt(ev.getX(index), ev.getY(index)))
+                    && overlayHelper.isOverlayControlAt(ev.getX(index), ev.getY(index)))
                 overlayPointers.add(pointerId);
             else
                 overlayPointers.remove(pointerId);
@@ -54,7 +56,7 @@ final class GrabbedTouchRouter {
         if (anyOverlayPointer(ev)) {
             MotionEvent overlay = anyDesktopPointer(ev) ? splitGrabbedEvent(ev, true) : ev;
             boolean handled = false;
-            View root = host.getRootView();
+            View root = viewport.getRoot();
             if (overlay != null) {
                 try {
                     handled = root != null && root.dispatchTouchEvent(overlay);
@@ -74,7 +76,7 @@ final class GrabbedTouchRouter {
             MotionEvent desktop = anyOverlayPointer(ev) ? splitGrabbedEvent(ev, false) : ev;
             if (desktop != null) {
                 try {
-                    host.dispatchDesktopTouch(desktop);
+                    inputBridge.dispatchDesktopTouch(desktop);
                 } finally {
                     if (desktop != ev) desktop.recycle();
                 }
@@ -89,7 +91,7 @@ final class GrabbedTouchRouter {
 
     void cancelOverlayTouches() {
         overlayPointers.clear();
-        View root = host.getRootView();
+        View root = viewport.getRoot();
         if (root == null)
             return;
         long now = SystemClock.uptimeMillis();

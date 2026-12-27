@@ -2,10 +2,10 @@ package com.wayshim.consumer;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.Toast;
 
 import com.wayshim.consumer.hud.HudOverlayView;
 
@@ -19,27 +19,17 @@ import java.util.List;
  * local shortcut matching/execution, and Back-key pointer-capture release.
  */
 final class KeyInputDispatcher {
-    interface Host {
-        Context getContext();
-        SharedPreferences getPrefs();
-        Native getNative();
-        ImmersiveInputController getImmersive();
-        Clipboard getClipboard();
-        HudOverlayView getHudOverlay();
-        View getRootView();
-        void switchSessionIfNeeded();
-        void applyHudVisibility();
-        void releasePointerCaptureFromBack();
-        boolean handlePointerCaptureBackKey(KeyEvent event);
-        boolean isMouseKeyEvent(KeyEvent event);
-        boolean superOnKeyDown(int keyCode, KeyEvent event);
-        boolean superOnKeyUp(int keyCode, KeyEvent event);
-        void runOnUiThread(Runnable action);
-    }
-
     private static final String KEY_USE_HUD_OVERLAY = "use_hud_overlay";
 
-    private final Host host;
+    private final Context context;
+    private final DisplayViewport viewport;
+    private final DisplaySessionController sessionController;
+    private final InputBridgeController inputBridge;
+    private final CapturedPointerController pointerController;
+    private final MainActivityOverlayHelper overlayHelper;
+    private final Handler uiHandler;
+    private AppSettingsStore settingsStore;
+    private ImmersiveInputController immersive;
     private final HashSet<Integer> consumedShortcutKeys = new HashSet<>();
     private boolean fnKeyHeld = false;
 
@@ -49,8 +39,31 @@ final class KeyInputDispatcher {
      */
     private final LinkedHashSet<Integer> forwardedKeys = new LinkedHashSet<>();
 
-    KeyInputDispatcher(Host host) {
-        this.host = host;
+    KeyInputDispatcher(Context context, DisplayViewport viewport,
+                       DisplaySessionController sessionController,
+                       InputBridgeController inputBridge,
+                       CapturedPointerController pointerController,
+                       MainActivityOverlayHelper overlayHelper,
+                       Handler uiHandler) {
+        this.context = context;
+        this.viewport = viewport;
+        this.sessionController = sessionController;
+        this.inputBridge = inputBridge;
+        this.pointerController = pointerController;
+        this.overlayHelper = overlayHelper;
+        this.uiHandler = uiHandler;
+    }
+
+    void setSettingsStore(AppSettingsStore store) {
+        this.settingsStore = store;
+    }
+
+    void setImmersive(ImmersiveInputController immersive) {
+        this.immersive = immersive;
+    }
+
+    private SharedPreferences prefs() {
+        return settingsStore != null ? settingsStore.raw() : AppSettingsStore.prefs(context);
     }
 
     boolean onKeyDown(int keyCode, KeyEvent event) {
@@ -59,11 +72,10 @@ final class KeyInputDispatcher {
         if (handleLocalShortcutKey(event))
             return true;
         if (event.getRepeatCount() > 0)
-            return shouldPassThroughToAndroid(event)
-                    ? host.superOnKeyDown(keyCode, event) : true;
+            return !shouldPassThroughToAndroid(event);
 
         if (shouldPassThroughToAndroid(event))
-            return host.superOnKeyDown(keyCode, event);
+            return false;
 
         forwardKeyToLinux(event);
         return true;
@@ -75,25 +87,25 @@ final class KeyInputDispatcher {
         if (handleLocalShortcutKey(event))
             return true;
         if (shouldPassThroughToAndroid(event))
-            return host.superOnKeyUp(keyCode, event);
+            return false;
         forwardKeyToLinux(event);
         return true;
     }
 
     void onBackPressed() {
-        HudOverlayView hud = host.getHudOverlay();
+        HudOverlayView hud = overlayHelper.getHudOverlay();
         if (hud != null && hud.isEditMode()) {
             hud.requestExit();
             return;
         }
-        View root = host.getRootView();
+        View root = viewport.getRoot();
         if (root != null && root.hasPointerCapture()) {
-            host.releasePointerCaptureFromBack();
+            pointerController.releasePointerCaptureFromBack();
         }
     }
 
     void onLocalShortcut(int action) {
-        host.runOnUiThread(() -> executeLocalShortcut(action));
+        uiHandler.post(() -> executeLocalShortcut(action));
     }
 
     /**
@@ -103,7 +115,7 @@ final class KeyInputDispatcher {
     void releaseAllForwardedKeys() {
         if (forwardedKeys.isEmpty())
             return;
-        Native nativeHandle = host.getNative();
+        Native nativeHandle = sessionController.getNative();
         if (nativeHandle != null) {
             List<Integer> held = new ArrayList<>(forwardedKeys);
             for (int index = held.size() - 1; index >= 0; index--)
@@ -117,7 +129,6 @@ final class KeyInputDispatcher {
     private boolean handleSourceAwareKey(KeyEvent event) {
         // First: the immersive toggle is the way out of a session that has taken
         // every input device, so nothing else may consume it.
-        ImmersiveInputController immersive = host.getImmersive();
         if (immersive != null && immersive.handleKey(event))
             return true;
         InputDevice controller = event.getDevice();
@@ -125,42 +136,31 @@ final class KeyInputDispatcher {
                 && (controller.supportsSource(InputDevice.SOURCE_GAMEPAD)
                     || controller.supportsSource(InputDevice.SOURCE_JOYSTICK)))
             return true; // Desktop reads /dev/input evdev directly; controller buttons/dpad must not become Wayland keys.
-        if (host.handlePointerCaptureBackKey(event))
+        if (pointerController.handlePointerCaptureBackKey(event))
             return true;
         // Mouse Back is already forwarded as BTN_SIDE from the MotionEvent path.
         // Swallow Android's duplicate KEYCODE_BACK so it does not release capture.
-        return event.getKeyCode() == KeyEvent.KEYCODE_BACK && host.isMouseKeyEvent(event);
+        return event.getKeyCode() == KeyEvent.KEYCODE_BACK && inputBridge.isMouseKeyEvent(event);
     }
 
     void pushClipboardToRemote() {
-        Clipboard clipboard = host.getClipboard();
-        if (clipboard != null && clipboard.forcePushClipboard()) {
-            EditorialUi.showToast(host.getContext(), R.string.hud_clip_pushed);
-        } else {
-            EditorialUi.showToast(host.getContext(), R.string.hud_clip_empty);
-        }
+        Clipboard.pushWithFeedback(context, sessionController.getClipboard());
     }
 
     void pullClipboardFromRemote() {
-        Clipboard clipboard = host.getClipboard();
-        if (clipboard != null && clipboard.applyRemoteClipboard()) {
-            EditorialUi.showToast(host.getContext(), R.string.hud_clip_pulled);
-        } else {
-            EditorialUi.showToast(host.getContext(), R.string.hud_clip_remote_empty);
-        }
+        Clipboard.pullWithFeedback(context, sessionController.getClipboard());
     }
 
     private void toggleHudOverlay() {
-        host.switchSessionIfNeeded();
-        SharedPreferences prefs = host.getPrefs();
-        boolean next = !prefs.getBoolean(KEY_USE_HUD_OVERLAY, true);
-        prefs.edit().putBoolean(KEY_USE_HUD_OVERLAY, next).apply();
-        HudOverlayView hud = host.getHudOverlay();
+        SharedPreferences p = prefs();
+        boolean next = !p.getBoolean(KEY_USE_HUD_OVERLAY, true);
+        p.edit().putBoolean(KEY_USE_HUD_OVERLAY, next).apply();
+        HudOverlayView hud = overlayHelper.getHudOverlay();
         if (!next && hud != null && hud.isEditMode()) {
             hud.requestExit();
         }
-        host.applyHudVisibility();
-        EditorialUi.showToast(host.getContext(),
+        overlayHelper.applyHudVisibility();
+        EditorialUi.showToast(context,
                 next ? R.string.hud_toggled_on : R.string.hud_toggled_off);
     }
 
@@ -190,12 +190,10 @@ final class KeyInputDispatcher {
             if (consumedShortcutKeys.remove(keyCode))
                 return true;
             return LocalShortcuts.matchKeyEvent(
-                    host.getPrefs(), event, fnKeyHeld)
+                    prefs(), event, fnKeyHeld)
                     != LocalShortcuts.ACTION_NONE;
         }
-        host.switchSessionIfNeeded();
-        SharedPreferences prefs = host.getPrefs();
-        int action = LocalShortcuts.matchKeyEvent(prefs, event, fnKeyHeld);
+        int action = LocalShortcuts.matchKeyEvent(prefs(), event, fnKeyHeld);
         if (action == LocalShortcuts.ACTION_NONE)
             return false;
         if (event.getRepeatCount() == 0) {
@@ -209,19 +207,15 @@ final class KeyInputDispatcher {
         int evdev = KeyResolver.resolveEvdevCode(event.getKeyCode(), event.getScanCode(), false);
         if (evdev <= 0)
             return false;
-        host.switchSessionIfNeeded();
-        SharedPreferences prefs = host.getPrefs();
         return KeyboardKeyPolicy.MODE_ANDROID.equals(
-                KeyboardKeyPolicy.getPolicy(prefs, evdev));
+                KeyboardKeyPolicy.getPolicy(prefs(), evdev));
     }
 
     private boolean forwardKeyToLinux(KeyEvent event) {
         int evdev = KeyResolver.resolveEvdevCode(event.getKeyCode(), event.getScanCode(), false);
         if (evdev < 0)
             return false;
-        host.switchSessionIfNeeded();
-        SharedPreferences prefs = host.getPrefs();
-        String policy = KeyboardKeyPolicy.getPolicy(prefs, evdev);
+        String policy = KeyboardKeyPolicy.getPolicy(prefs(), evdev);
         if (KeyboardKeyPolicy.MODE_ANDROID.equals(policy))
             return false;
         int target = KeyboardKeyPolicy.parseBindTarget(policy);
@@ -231,7 +225,7 @@ final class KeyInputDispatcher {
             forwardedKeys.add(evdev);
         else
             forwardedKeys.remove(evdev);
-        Native nativeHandle = host.getNative();
+        Native nativeHandle = sessionController.getNative();
         if (nativeHandle != null) {
             nativeHandle.sendKey(event.getAction() == KeyEvent.ACTION_DOWN ? 0 : 1, evdev);
         }

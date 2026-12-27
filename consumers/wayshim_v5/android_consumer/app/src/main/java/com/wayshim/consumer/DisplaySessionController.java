@@ -30,13 +30,8 @@ public final class DisplaySessionController {
 
     public interface Host {
         Activity getActivity();
-        SurfaceView getSurfaceView();
         boolean isSecondaryWindow();
-        boolean isSurfaceReady();
         boolean isDisplayFailed();
-        int getViewWidth();
-        int getViewHeight();
-        void setViewSize(int width, int height);
         void onDisplayRotationNeeded();
         void onBeforeReconnect();
         void onAfterReconnect();
@@ -45,6 +40,7 @@ public final class DisplaySessionController {
     }
 
     private final Host host;
+    private final DisplayViewport viewport;
     private final AppSettingsStore store;
     private final Handler handler;
 
@@ -80,8 +76,8 @@ public final class DisplaySessionController {
                 return;
             }
             switchSessionIfNeeded();
-            SurfaceView sv = host.getSurfaceView();
-            if (host.isSurfaceReady() && sv != null) {
+            SurfaceView sv = viewport.getSurfaceView();
+            if (viewport.isSurfaceReady() && sv != null) {
                 scheduleReconnect(sv.getHolder());
             }
         }
@@ -95,8 +91,10 @@ public final class DisplaySessionController {
         }
     };
 
-    public DisplaySessionController(Host host, AppSettingsStore store, Handler handler) {
+    public DisplaySessionController(Host host, DisplayViewport viewport,
+                                    AppSettingsStore store, Handler handler) {
         this.host = host;
+        this.viewport = viewport;
         this.store = store;
         this.handler = handler;
         this.sessionStateListener = () -> {
@@ -195,6 +193,7 @@ public final class DisplaySessionController {
         customScreenHeight = store.getCustomHeight();
         autoStretch = store.isAutoStretch();
         displayScale120 = store.getDisplayScale120();
+        viewport.updateDisplayConfig(customScreenWidth, customScreenHeight, autoStretch);
     }
 
     public void syncDisplayPreferences() {
@@ -217,6 +216,7 @@ public final class DisplaySessionController {
             customScreenHeight = newCustomH;
             displayScale120 = newScale120;
         }
+        viewport.updateDisplayConfig(customScreenWidth, customScreenHeight, autoStretch);
     }
 
     public String resolveSocketPath() {
@@ -296,12 +296,12 @@ public final class DisplaySessionController {
         applyConnectionConfig();
         sessionService.syncConfiguredSessions();
 
-        SurfaceView sv = host.getSurfaceView();
-        if (host.isSurfaceReady() && sv != null
+        SurfaceView sv = viewport.getSurfaceView();
+        if (viewport.isSurfaceReady() && sv != null
                 && sv.getHolder().getSurface() != null
                 && sv.getHolder().getSurface().isValid()) {
-            int vw = host.getViewWidth();
-            int vh = host.getViewHeight();
+            int vw = viewport.getViewWidth();
+            int vh = viewport.getViewHeight();
             if (vw > 0 && vh > 0) {
                 nativeHandle.setScreenSize(vw, vh);
             }
@@ -320,12 +320,12 @@ public final class DisplaySessionController {
         if (host.isDisplayFailed() || nativeHandle == null) {
             return;
         }
-        int vw = host.getViewWidth();
-        int vh = host.getViewHeight();
+        int vw = viewport.getViewWidth();
+        int vh = viewport.getViewHeight();
         if (vw > 0 && vh > 0) {
             nativeHandle.setScreenSize(vw, vh);
         }
-        SurfaceView sv = host.getSurfaceView();
+        SurfaceView sv = viewport.getSurfaceView();
         SurfaceControl sc = (sv != null) ? sv.getSurfaceControl() : null;
         if (sc != null && !sc.isValid()) {
             sc = null;
@@ -389,12 +389,12 @@ public final class DisplaySessionController {
     }
 
     public void reconnectNow(Surface surface) {
-        if (host.isDisplayFailed() || !host.isSurfaceReady()
+        if (host.isDisplayFailed() || !viewport.isSurfaceReady()
                 || nativeHandle == null || surface == null || !surface.isValid()) {
             return;
         }
         long now = SystemClock.uptimeMillis();
-        if (host.getViewWidth() == connectedW && host.getViewHeight() == connectedH
+        if (viewport.getViewWidth() == connectedW && viewport.getViewHeight() == connectedH
                 && now - lastReconnectTimeMs < RECONNECT_COOLDOWN_MS) {
             return;
         }
@@ -410,17 +410,17 @@ public final class DisplaySessionController {
     }
 
     public void syncScreenSizeToSurface() {
-        SurfaceView sv = host.getSurfaceView();
-        if (!host.isSurfaceReady() || nativeHandle == null || sv == null) {
+        SurfaceView sv = viewport.getSurfaceView();
+        if (!viewport.isSurfaceReady() || nativeHandle == null || sv == null) {
             return;
         }
         int width = sv.getWidth();
         int height = sv.getHeight();
         if (width <= 0 || height <= 0
-                || (width == host.getViewWidth() && height == host.getViewHeight())) {
+                || (width == viewport.getViewWidth() && height == viewport.getViewHeight())) {
             return;
         }
-        host.setViewSize(width, height);
+        viewport.setViewSize(width, height);
         nativeHandle.setScreenSize(width, height);
         host.onDisplayRotationNeeded();
         host.onTouchpadBoundsUpdate();

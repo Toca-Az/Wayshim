@@ -29,13 +29,10 @@ public class MainActivity extends Activity
     private static final String TAG = "Wayshim";
 
     private SurfaceView surfaceView;
-    private boolean surfaceReady = false;
     private boolean displayFailed;
     private AppSettingsStore settingsStore;
     private DisplaySessionController sessionController;
-    private int viewWidth = 0;
-    private int viewHeight = 0;
-    private final MainActivityLayoutHelper mLayoutHelper = new MainActivityLayoutHelper();
+    private final DisplayViewport viewport = new DisplayViewport();
     private final MainActivityMediaHelper mMediaHelper = new MainActivityMediaHelper();
     private final MainActivityOverlayHelper mOverlayHelper = new MainActivityOverlayHelper(
             new MainActivityOverlayHelper.Host() {
@@ -48,8 +45,7 @@ public class MainActivity extends Activity
                 @Override public CapturedPointerController getPointerController() { return pointerController; }
                 @Override public KeyInputDispatcher getKeyDispatcher() { return keyDispatcher; }
                 @Override public GrabbedTouchRouter getGrabbedTouchRouter() { return grabbedTouchRouter; }
-                @Override public MainActivityLayoutHelper getLayoutHelper() { return mLayoutHelper; }
-                @Override public boolean isSurfaceReady() { return surfaceReady; }
+                @Override public DisplayViewport getViewport() { return viewport; }
                 @Override public void relayout() { MainActivity.this.relayout(); }
                 @Override public boolean onActivityTouchEvent(MotionEvent event) {
                     return MainActivity.this.onTouchEvent(event);
@@ -71,20 +67,6 @@ public class MainActivity extends Activity
         return sessionController != null ? sessionController.getClipboard() : null;
     }
 
-    private final InputBridgeController inputBridge = new InputBridgeController(new InputBridgeController.Host() {
-        @Override public Native getNative() { return MainActivity.this.getNative(); }
-        @Override public View getRootView() { return mRoot; }
-        @Override public CapturedPointerController getPointerController() { return pointerController; }
-        @Override public DisplaySessionController getSessionController() { return sessionController; }
-        @Override public int getViewWidth() { return viewWidth; }
-        @Override public int getViewHeight() { return viewHeight; }
-        @Override public float getSurfaceOffsetX() { return mLayoutHelper.surfaceOffsetX; }
-        @Override public float getSurfaceOffsetY() { return mLayoutHelper.surfaceOffsetY; }
-        @Override public float getSurfaceScale() { return mLayoutHelper.surfaceScale; }
-        @Override public int getPointerViewWidth() { return pointerViewWidth(); }
-        @Override public int getPointerViewHeight() { return pointerViewHeight(); }
-        @Override public void relayout() { MainActivity.this.relayout(); }
-    });
     // Title shown in recents / freeform (setTaskDescription); default "wayshim".
     private String mWindowName = "wayshim";
     // Live windows keyed by their resolved socket path, so a launch that targets a
@@ -95,98 +77,10 @@ public class MainActivity extends Activity
     // The socket path this window is currently registered under in sWindowsBySocket.
     private String mRegisteredSocket = null;
     private FrameLayout mRoot;    // content root, host of the HUD overlay
-    // Cached "immersive_hud_touch" preference: read once per session instead of
-    // once per evdev frame.
-    private boolean immersiveHudTouch = ImmersiveMode.DEFAULT_HUD_TOUCH;
-    private final GrabbedTouchRouter grabbedTouchRouter = new GrabbedTouchRouter(
-            new GrabbedTouchRouter.Host() {
-                @Override public boolean isImmersiveHudTouch() { return immersiveHudTouch; }
-                @Override public boolean isOverlayControlAt(float x, float y) {
-                    return MainActivity.this.isOverlayControlAt(x, y);
-                }
-                @Override public View getRootView() { return mRoot; }
-                @Override public void dispatchTabletMotion(MotionEvent ev) {
-                    inputBridge.tabletBridge.handleTabletMotionEvent(ev);
-                }
-                @Override public void dispatchDesktopTouch(MotionEvent ev) {
-                    inputBridge.dispatchDesktopTouch(ev);
-                }
-            });
-    private final KeyInputDispatcher keyDispatcher = new KeyInputDispatcher(
-            new KeyInputDispatcher.Host() {
-                @Override public Context getContext() { return MainActivity.this; }
-                @Override public SharedPreferences getPrefs() {
-                    return settingsStore != null ? settingsStore.raw()
-                            : AppSettingsStore.prefs(MainActivity.this);
-                }
-                @Override public Native getNative() { return MainActivity.this.getNative(); }
-                @Override public ImmersiveInputController getImmersive() { return immersive; }
-                @Override public Clipboard getClipboard() { return MainActivity.this.getClipboard(); }
-                @Override public com.wayshim.consumer.hud.HudOverlayView getHudOverlay() {
-                    return mOverlayHelper.getHudOverlay();
-                }
-                @Override public View getRootView() { return mRoot; }
-                @Override public void switchSessionIfNeeded() {
-                    if (sessionController != null) sessionController.switchSessionIfNeeded();
-                }
-                @Override public void applyHudVisibility() {
-                    MainActivity.this.applyHudVisibility();
-                }
-                @Override public void releasePointerCaptureFromBack() {
-                    pointerController.releasePointerCaptureFromBack();
-                }
-                @Override public boolean handlePointerCaptureBackKey(KeyEvent event) {
-                    return pointerController.handlePointerCaptureBackKey(event);
-                }
-                @Override public boolean isMouseKeyEvent(KeyEvent event) {
-                    return inputBridge.isMouseKeyEvent(event);
-                }
-                @Override public boolean superOnKeyDown(int keyCode, KeyEvent event) {
-                    return MainActivity.super.onKeyDown(keyCode, event);
-                }
-                @Override public boolean superOnKeyUp(int keyCode, KeyEvent event) {
-                    return MainActivity.super.onKeyUp(keyCode, event);
-                }
-                @Override public void runOnUiThread(Runnable action) {
-                    MainActivity.this.runOnUiThread(action);
-                }
-            });
-    private final CapturedPointerController pointerController = new CapturedPointerController(
-            new CapturedPointerController.Host() {
-                @Override public Context getContext() { return MainActivity.this; }
-                @Override public View getRootView() { return mRoot; }
-                @Override public Native getNative() { return MainActivity.this.getNative(); }
-                @Override public ImmersiveInputController getImmersive() { return immersive; }
-                @Override public int getPointerViewWidth() { return pointerViewWidth(); }
-                @Override public int getPointerViewHeight() { return pointerViewHeight(); }
-                @Override public float getPointerOriginX() { return pointerOriginX(); }
-                @Override public float getPointerOriginY() { return pointerOriginY(); }
-                @Override public float getPointerScaleX() { return pointerScaleX(); }
-                @Override public float getPointerScaleY() { return pointerScaleY(); }
-                @Override public float getTouchpadScrollScale() { return inputBridge.touchpadScrollScale(); }
-                @Override public boolean isMouseKeyEvent(KeyEvent event) {
-                    return inputBridge.isMouseKeyEvent(event);
-                }
-                @Override public boolean containsTabletPointer(MotionEvent event) {
-                    return TabletBridge.containsTabletPointer(event);
-                }
-                @Override public void handleTabletMotionEvent(MotionEvent event) {
-                    inputBridge.tabletBridge.handleTabletMotionEvent(event);
-                }
-                @Override public void releaseAllMouseButtons() {
-                    inputBridge.releaseAllMouseButtons();
-                }
-                @Override public void updateMouseButtonStateFromEvent(MotionEvent event) {
-                    inputBridge.updateMouseButtonStateFromEvent(event);
-                }
-                @Override public void updateTouchpadButtonStateFromEvent(MotionEvent event) {
-                    inputBridge.updateTouchpadButtonStateFromEvent(event);
-                }
-                @Override public void resetLastTouchpadBtnPressed() { inputBridge.resetLastTouchpadBtnPressed(); }
-                @Override public void runOnUiThread(Runnable action) {
-                    MainActivity.this.runOnUiThread(action);
-                }
-            });
+    private CapturedPointerController pointerController;
+    private InputBridgeController inputBridge;
+    private GrabbedTouchRouter grabbedTouchRouter;
+    private KeyInputDispatcher keyDispatcher;
 
     // Immersive mode: a root helper grabs the physical input devices so nothing
     // reaches Android at all, and their events are replayed onto the desktop
@@ -226,11 +120,9 @@ public class MainActivity extends Activity
             displayRotation = d.getRotation();
     }
 
-    // Called from native on_fallback (display lib dropped the connection). Always
+    // Called from native on_fallback (display transport dropped). Always
     // enqueue the UI work: this can be called inline from push_input_event while a
-    // JNI sender holds input_lock, and cancelAll sends back through that same lock.
-    // The display transport already has a reconnect path; only close this window
-    // after repeated root probes agree that the producer socket is really gone.
+    // sender holds input_lock, and cancelAll sends back through that same lock.
     public void onFallback(){
         Log.w(TAG, "display transport fallback");
         lifecycleHandler.post(() -> {
@@ -337,12 +229,12 @@ public class MainActivity extends Activity
 
     private void scheduleAutomaticImmersiveEntry() {
         lifecycleHandler.removeCallbacks(automaticImmersiveEntry);
-        if (automaticImmersive.canAttempt(mResumed, surfaceReady, hasWindowFocus()))
+        if (automaticImmersive.canAttempt(mResumed, viewport.isSurfaceReady(), hasWindowFocus()))
             lifecycleHandler.post(automaticImmersiveEntry);
     }
 
     private void tryAutomaticImmersiveEntry() {
-        if (!automaticImmersive.canAttempt(mResumed, surfaceReady, hasWindowFocus())
+        if (!automaticImmersive.canAttempt(mResumed, viewport.isSurfaceReady(), hasWindowFocus())
                 || immersive == null)
             return;
         boolean completed = immersive.enterAutomatically();
@@ -361,7 +253,7 @@ public class MainActivity extends Activity
         }
     };
     private final Runnable delayedSurfaceStop = () -> {
-        if (!surfaceReady && mResumed && immersive != null) {
+        if (!viewport.isSurfaceReady() && mResumed && immersive != null) {
             Log.i(TAG, "surface remained unavailable; stopping immersive input");
             if (immersive.isActive())
                 armAutomaticImmersiveEntry();
@@ -394,16 +286,8 @@ public class MainActivity extends Activity
         settingsStore = AppSettingsStore.from(this);
         sessionController = new DisplaySessionController(new DisplaySessionController.Host() {
             @Override public Activity getActivity() { return MainActivity.this; }
-            @Override public SurfaceView getSurfaceView() { return surfaceView; }
             @Override public boolean isSecondaryWindow() { return MainActivity.this instanceof SecondaryActivity; }
-            @Override public boolean isSurfaceReady() { return surfaceReady; }
             @Override public boolean isDisplayFailed() { return displayFailed; }
-            @Override public int getViewWidth() { return viewWidth; }
-            @Override public int getViewHeight() { return viewHeight; }
-            @Override public void setViewSize(int width, int height) {
-                viewWidth = width;
-                viewHeight = height;
-            }
             @Override public void onDisplayRotationNeeded() { updateDisplayRotation(); }
             @Override public void onBeforeReconnect() {
                 pointerController.ensurePointerPosition();
@@ -418,7 +302,16 @@ public class MainActivity extends Activity
             }
             @Override public void onTouchpadBoundsUpdate() { inputBridge.updateTouchpadBounds(null); }
             @Override public void onWindowRegistrationNeeded() { registerWindow(); }
-        }, settingsStore, lifecycleHandler);
+        }, viewport, settingsStore, lifecycleHandler);
+
+        pointerController = new CapturedPointerController(this, viewport, sessionController, lifecycleHandler);
+        inputBridge = new InputBridgeController(viewport, sessionController, pointerController);
+        grabbedTouchRouter = new GrabbedTouchRouter(viewport, inputBridge, mOverlayHelper);
+        keyDispatcher = new KeyInputDispatcher(
+                this, viewport, sessionController, inputBridge, pointerController,
+                mOverlayHelper, lifecycleHandler);
+        keyDispatcher.setSettingsStore(settingsStore);
+        pointerController.attachDependencies(inputBridge, null);
 
         setupMediaAudio();
 
@@ -471,6 +364,8 @@ public class MainActivity extends Activity
         // Never starts a session by itself: the user has to enable it in Settings
         // and press the key they bound to it.
         immersive = new ImmersiveInputController(this);
+        pointerController.setImmersive(immersive);
+        keyDispatcher.setImmersive(immersive);
 
         // Requesting capture before the window is attached is a no-op. The post
         // below covers the initial attach; onWindowFocusChanged() retries after a
@@ -482,11 +377,11 @@ public class MainActivity extends Activity
     }
 
     private void setupFullscreen() {
-        mLayoutHelper.setupFullscreen(this);
+        DisplayViewport.setupFullscreen(this);
     }
 
     private void setupCursorHiding() {
-        mLayoutHelper.setupCursorHiding(this, surfaceView);
+        DisplayViewport.setupCursorHiding(this, surfaceView);
     }
 
     /**
@@ -501,44 +396,6 @@ public class MainActivity extends Activity
     /** Called from the native event thread when the producer sets a consumer var. */
     public void nativeSetConsumerVar(int var, int value) {
         pointerController.onConsumerVar(var, value);
-    }
-
-    private int pointerViewWidth() {
-        if (viewWidth > 0)
-            return viewWidth;
-        if (surfaceView != null && surfaceView.getWidth() > 0)
-            return surfaceView.getWidth();
-        return mRoot != null ? mRoot.getWidth() : 0;
-    }
-
-    private int pointerViewHeight() {
-        if (viewHeight > 0)
-            return viewHeight;
-        if (surfaceView != null && surfaceView.getHeight() > 0)
-            return surfaceView.getHeight();
-        return mRoot != null ? mRoot.getHeight() : 0;
-    }
-
-    private float pointerOriginX() {
-        boolean stretch = sessionController == null || sessionController.isAutoStretch();
-        return stretch ? 0f : mLayoutHelper.surfaceOffsetX;
-    }
-
-    private float pointerOriginY() {
-        boolean stretch = sessionController == null || sessionController.isAutoStretch();
-        return stretch ? 0f : mLayoutHelper.surfaceOffsetY;
-    }
-
-    private float pointerScaleX() {
-        int customW = sessionController != null ? sessionController.getCustomScreenWidth() : 0;
-        return (customW > 0 && pointerViewWidth() > 0)
-                ? (float) customW / pointerViewWidth() : 1.0f;
-    }
-
-    private float pointerScaleY() {
-        int customH = sessionController != null ? sessionController.getCustomScreenHeight() : 0;
-        return (customH > 0 && pointerViewHeight() > 0)
-                ? (float) customH / pointerViewHeight() : 1.0f;
     }
 
     private void setupMediaAudio() {
@@ -559,7 +416,7 @@ public class MainActivity extends Activity
         mResumed = true;
         // Cached while the screen is up: the immersive routing must never read
         // shared preferences from an evdev frame.
-        immersiveHudTouch = settingsStore.isImmersiveHudTouch();
+        grabbedTouchRouter.setImmersiveHudTouch(settingsStore.isImmersiveHudTouch());
 
         inputBridge.tabletBridge.registerDeviceListener(this, lifecycleHandler);
 
@@ -592,17 +449,16 @@ public class MainActivity extends Activity
         // and registers SERVICE_TYPE_CAMERA on the very first connect rather than a
         // later reconnect. Idempotent, so safe to call on every resume.
         applyCameraState();
-        if (surfaceReady) {
+        if (viewport.isSurfaceReady()) {
             int width = surfaceView.getWidth();
             int height = surfaceView.getHeight();
             Native n = getNative();
             if (width > 0 && height > 0 && n != null) {
-                viewWidth = width;
-                viewHeight = height;
+                viewport.setViewSize(width, height);
                 n.setScreenSize(width, height);
             }
-            if (sessionController.getConnectedWidth() != viewWidth
-                    || sessionController.getConnectedHeight() != viewHeight) {
+            if (sessionController.getConnectedWidth() != viewport.getViewWidth()
+                    || sessionController.getConnectedHeight() != viewport.getViewHeight()) {
                 sessionController.cancelPendingReconnect();
                 sessionController.reconnectNow(surfaceView.getHolder().getSurface());
             }
@@ -713,15 +569,15 @@ public class MainActivity extends Activity
     }
 
     private void applyAudioLatency() {
-        mMediaHelper.applyAudioLatency(settingsStore, sessionController, getNative());
+        mMediaHelper.applyAudioLatency(settingsStore, getNative());
     }
 
     private void applyAudioKeepalive() {
-        mMediaHelper.applyAudioKeepalive(settingsStore, sessionController, getNative());
+        mMediaHelper.applyAudioKeepalive(settingsStore, getNative());
     }
 
     private void applyMicState() {
-        mMediaHelper.applyMicState(this, settingsStore, sessionController, getNative());
+        mMediaHelper.applyMicState(this, settingsStore, getNative());
     }
 
     @Override
@@ -740,14 +596,13 @@ public class MainActivity extends Activity
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         Log.i(TAG, "surfaceChanged: " + width + "x" + height);
         lifecycleHandler.removeCallbacks(delayedSurfaceStop);
-        viewWidth = width;
-        viewHeight = height;
+        viewport.setViewSize(width, height);
         Native n = getNative();
         if (width > 0 && height > 0 && n != null)
             n.setScreenSize(width, height);
         updateDisplayRotation();
         pointerController.ensurePointerPosition();
-        surfaceReady = true;
+        viewport.setSurfaceReady(true);
         if (sessionController != null) {
             sessionController.scheduleReconnect(holder);
         }
@@ -766,7 +621,7 @@ public class MainActivity extends Activity
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         Log.i(TAG, "surfaceDestroyed: delaying immersive teardown");
-        surfaceReady = false;
+        viewport.setSurfaceReady(false);
         if (mResumed && immersive != null) {
             lifecycleHandler.removeCallbacks(delayedSurfaceStop);
             lifecycleHandler.postDelayed(delayedSurfaceStop, SURFACE_STOP_DELAY_MS);
@@ -804,7 +659,7 @@ public class MainActivity extends Activity
     }
 
     private void relayout() {
-        mLayoutHelper.relayout(surfaceView, mRoot, sessionController);
+        viewport.relayout();
     }
 
     // ---- ImmersiveMode.Host ----
@@ -820,12 +675,12 @@ public class MainActivity extends Activity
 
     @Override
     public int outputWidth() {
-        return pointerViewWidth();
+        return viewport.pointerViewWidth();
     }
 
     @Override
     public int outputHeight() {
-        return pointerViewHeight();
+        return viewport.pointerViewHeight();
     }
 
     /** The panel's current rate, for the session's telemetry line. */
@@ -839,12 +694,12 @@ public class MainActivity extends Activity
     // origin the virtual cursor is clamped to.
     @Override
     public float outputOriginX() {
-        return pointerOriginX();
+        return viewport.pointerOriginX();
     }
 
     @Override
     public float outputOriginY() {
-        return pointerOriginY();
+        return viewport.pointerOriginY();
     }
 
     @Override
@@ -881,10 +736,6 @@ public class MainActivity extends Activity
         inputBridge.tabletBridge.cancelEvdevTabletTools(timeMsec);
     }
 
-    private boolean isOverlayControlAt(float x, float y) {
-        return mOverlayHelper.isOverlayControlAt(x, y);
-    }
-
     @Override
     public void onTouchscreenGrabChanged(boolean grabbed) {
         if (touchscreenGrabbed == grabbed)
@@ -905,7 +756,7 @@ public class MainActivity extends Activity
     public Touchpad newGrabbedPad() {
         Touchpad pad = inputBridge.newGrabbedPad(this, settingsStore != null ? settingsStore.raw()
                 : AppSettingsStore.prefs(this));
-        pad.setOutputSize(pointerViewWidth(), pointerViewHeight());
+        pad.setOutputSize(viewport.pointerViewWidth(), viewport.pointerViewHeight());
         return pad;
     }
 
@@ -945,7 +796,7 @@ public class MainActivity extends Activity
         if (active) {
             automaticImmersive.cancel();
             lifecycleHandler.removeCallbacks(automaticImmersiveEntry);
-            immersiveHudTouch = settingsStore.isImmersiveHudTouch();
+            grabbedTouchRouter.setImmersiveHudTouch(settingsStore.isImmersiveHudTouch());
             pointerController.releasePointerCapture(false);
             syncOplusRefreshRatePolicy();
         } else {
@@ -998,7 +849,7 @@ public class MainActivity extends Activity
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        return keyDispatcher.onKeyDown(keyCode, event);
+        return keyDispatcher.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event);
     }
 
     @Override
@@ -1012,7 +863,7 @@ public class MainActivity extends Activity
 
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
-        return keyDispatcher.onKeyUp(keyCode, event);
+        return keyDispatcher.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event);
     }
 
     public void releaseForwardedKeys() {

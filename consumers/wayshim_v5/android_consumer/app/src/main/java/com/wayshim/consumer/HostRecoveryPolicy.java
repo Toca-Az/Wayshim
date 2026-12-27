@@ -1,7 +1,7 @@
 package com.wayshim.consumer;
 
 /**
- * Pure exponential-backoff and LocalTransport fallback policy for repeated
+ * Pure exponential-backoff and crash-window policy for repeated
  * {@link WayshimRootHost} deaths within a rolling crash window.
  */
 final class HostRecoveryPolicy {
@@ -12,24 +12,24 @@ final class HostRecoveryPolicy {
 
     private int consecutiveDeaths = 0;
     private long lastDeathElapsedMs = 0L;
-    private boolean fallbackToLocal = false;
+    private boolean exceededMaxDeaths = false;
 
     synchronized long recordHostDeath(long nowElapsedMs) {
         if (lastDeathElapsedMs == 0L || (nowElapsedMs - lastDeathElapsedMs) > CRASH_WINDOW_MS) {
             consecutiveDeaths = 0;
-            fallbackToLocal = false;
+            exceededMaxDeaths = false;
         }
         consecutiveDeaths++;
         lastDeathElapsedMs = nowElapsedMs;
         if (consecutiveDeaths >= MAX_CONSECUTIVE_ROOT_DEATHS) {
-            fallbackToLocal = true;
+            exceededMaxDeaths = true;
         }
         int shift = Math.min(consecutiveDeaths - 1, 4);
         return Math.min(MAX_BACKOFF_MS, INITIAL_BACKOFF_MS << shift);
     }
 
-    synchronized boolean shouldFallbackToLocal() {
-        return fallbackToLocal;
+    synchronized boolean hasExceededMaxDeaths() {
+        return exceededMaxDeaths;
     }
 
     synchronized int consecutiveDeaths() {
@@ -39,6 +39,6 @@ final class HostRecoveryPolicy {
     synchronized void reset() {
         consecutiveDeaths = 0;
         lastDeathElapsedMs = 0L;
-        fallbackToLocal = false;
+        exceededMaxDeaths = false;
     }
 }

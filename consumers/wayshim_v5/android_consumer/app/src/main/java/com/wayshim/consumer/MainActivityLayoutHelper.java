@@ -38,28 +38,32 @@ final class MainActivityLayoutHelper {
         }
     }
 
+    private void resetSurfaceLayout(SurfaceView surfaceView, FrameLayout.LayoutParams lp) {
+        boolean changed = lp.width != FrameLayout.LayoutParams.MATCH_PARENT
+                || lp.height != FrameLayout.LayoutParams.MATCH_PARENT
+                || lp.gravity != Gravity.NO_GRAVITY
+                || lp.leftMargin != 0
+                || lp.topMargin != 0
+                || lp.bottomMargin != 0;
+        lp.width = FrameLayout.LayoutParams.MATCH_PARENT;
+        lp.height = FrameLayout.LayoutParams.MATCH_PARENT;
+        lp.gravity = Gravity.NO_GRAVITY;
+        lp.leftMargin = 0;
+        lp.topMargin = 0;
+        lp.bottomMargin = 0;
+        surfaceOffsetX = 0f;
+        surfaceOffsetY = 0f;
+        surfaceScale = 1f;
+        if (changed) surfaceView.setLayoutParams(lp);
+    }
+
     void relayout(SurfaceView surfaceView, FrameLayout root, DisplaySessionController sessionController) {
         if (surfaceView == null) return;
         boolean stretch = sessionController == null || sessionController.isAutoStretch();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surfaceView.getLayoutParams();
 
         if (stretch) {
-            boolean changed = lp.width != FrameLayout.LayoutParams.MATCH_PARENT
-                    || lp.height != FrameLayout.LayoutParams.MATCH_PARENT
-                    || lp.gravity != Gravity.NO_GRAVITY
-                    || lp.leftMargin != 0
-                    || lp.topMargin != 0
-                    || lp.bottomMargin != 0;
-            lp.width = FrameLayout.LayoutParams.MATCH_PARENT;
-            lp.height = FrameLayout.LayoutParams.MATCH_PARENT;
-            lp.gravity = Gravity.NO_GRAVITY;
-            lp.leftMargin = 0;
-            lp.topMargin = 0;
-            lp.bottomMargin = 0;
-            surfaceOffsetX = 0f;
-            surfaceOffsetY = 0f;
-            surfaceScale = 1f;
-            if (changed) surfaceView.setLayoutParams(lp);
+            resetSurfaceLayout(surfaceView, lp);
         } else {
             adjustSurfaceViewLayout(surfaceView, root, sessionController, lp);
         }
@@ -71,22 +75,7 @@ final class MainActivityLayoutHelper {
         int customW = sessionController != null ? sessionController.getCustomScreenWidth() : 0;
         int customH = sessionController != null ? sessionController.getCustomScreenHeight() : 0;
         if (customW <= 0 || customH <= 0 || root == null) {
-            boolean changed = lp.width != FrameLayout.LayoutParams.MATCH_PARENT
-                    || lp.height != FrameLayout.LayoutParams.MATCH_PARENT
-                    || lp.gravity != Gravity.NO_GRAVITY
-                    || lp.leftMargin != 0
-                    || lp.topMargin != 0
-                    || lp.bottomMargin != 0;
-            lp.width = FrameLayout.LayoutParams.MATCH_PARENT;
-            lp.height = FrameLayout.LayoutParams.MATCH_PARENT;
-            lp.gravity = Gravity.NO_GRAVITY;
-            lp.leftMargin = 0;
-            lp.topMargin = 0;
-            lp.bottomMargin = 0;
-            if (changed) surfaceView.setLayoutParams(lp);
-            surfaceOffsetX = 0f;
-            surfaceOffsetY = 0f;
-            surfaceScale = 1f;
+            resetSurfaceLayout(surfaceView, lp);
             return;
         }
 

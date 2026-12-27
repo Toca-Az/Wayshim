@@ -91,13 +91,10 @@ public final class DisplaySessionService extends Service {
                 if (!AppSettingsStore.KEY_USE_ROOT.equals(key) || settingsStore == null) {
                     return;
                 }
-                boolean useRoot = settingsStore.isUseRoot();
-                if (useRoot) {
-                    hostRecoveryPolicy.reset();
-                    WayshimHostClient.resetRetryCooldown();
-                }
-                Native.initHostContext(getApplicationContext(), useRoot);
-                Log.i(TAG, "Refreshed host context after use_root=" + useRoot);
+                hostRecoveryPolicy.reset();
+                WayshimHostClient.resetRetryCooldown();
+                Native.initHostContext(getApplicationContext());
+                Log.i(TAG, "Refreshed RootHost context");
             };
 
     @Override
@@ -106,13 +103,12 @@ public final class DisplaySessionService extends Service {
         settingsStore = new AppSettingsStore(this);
         settingsStore.registerListener(prefListener);
         WayshimHostClient.setHostDeathListener(hostDeathListener);
-        boolean useRoot = settingsStore.isUseRoot();
-        if (useRoot && !WayshimHostClient.isHostAlive() && !WayshimHostClient.isInCooldown()) {
+        if (!WayshimHostClient.isHostAlive() && !WayshimHostClient.isInCooldown()) {
             hostWarmingUp = true;
-            Native.initHostContext(getApplicationContext(), true,
+            Native.initHostContext(getApplicationContext(),
                     () -> mainHandler.post(this::onHostPrewarmComplete));
         } else {
-            Native.initHostContext(getApplicationContext(), useRoot);
+            Native.initHostContext(getApplicationContext());
         }
         startContainersObserver();
     }
@@ -149,11 +145,10 @@ public final class DisplaySessionService extends Service {
             sessions.clear();
         }
         long delayMs = hostRecoveryPolicy.recordHostDeath(SystemClock.elapsedRealtime());
-        boolean fallbackLocal = hostRecoveryPolicy.shouldFallbackToLocal();
+        boolean exceeded = hostRecoveryPolicy.hasExceededMaxDeaths();
         int deaths = hostRecoveryPolicy.consecutiveDeaths();
         Log.w(TAG, "Root host died (" + deaths + "x); tearing down " + snapshot.size()
-                + " stale session(s), scheduling recovery in " + delayMs
-                + "ms (fallbackToLocal=" + fallbackLocal + ")");
+                + " stale session(s), exceededMaxDeaths=" + exceeded);
         for (SessionEntry entry : snapshot) {
             entry.clipboard.nativeClipListening(false);
             try {
@@ -162,17 +157,18 @@ public final class DisplaySessionService extends Service {
             }
         }
         cancelPendingHostRecovery();
+        if (exceeded) {
+            Log.e(TAG, "WayshimRootHost died " + deaths + " times in crash window; stopping auto-recovery (in-process fallback disabled)");
+            notifySessionStateChanged();
+            return;
+        }
         hostRecoveryPending = true;
         pendingHostRecovery = () -> {
             pendingHostRecovery = null;
             hostRecoveryPending = false;
-            boolean useRoot = !hostRecoveryPolicy.shouldFallbackToLocal()
-                    && settingsStore != null && settingsStore.isUseRoot();
-            Native.initHostContext(getApplicationContext(), useRoot);
-            if (useRoot) {
-                WayshimHostClient.resetRetryCooldown();
-            }
-            Log.i(TAG, "Executing host death recovery (useRoot=" + useRoot + ")");
+            Native.initHostContext(getApplicationContext());
+            WayshimHostClient.resetRetryCooldown();
+            Log.i(TAG, "Executing RootHost death recovery");
             syncConfiguredSessions();
         };
         mainHandler.postDelayed(pendingHostRecovery, delayMs);

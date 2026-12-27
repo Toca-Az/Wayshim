@@ -12,14 +12,12 @@ import android.view.SurfaceControl;
  * JNI transport surface for the display consumer. All native methods bind by name to
  * {@code Java_com_wayshim_consumer_Native_*} in {@code jni/native_consumer.c}.
  *
- * <p>When {@link #initHostContext(Context, boolean)} enables root host mode and {@code su}
- * is available, calls are transparently routed through {@link BinderTransport} to
- * {@link WayshimRootHost}; otherwise {@link LocalTransport} invokes in-process JNI directly.
+ * <p>App-side instances route through {@link BinderTransport} to {@link WayshimRootHost};
+ * inside the root host process {@link LocalTransport} invokes in-process JNI directly.
  */
 public final class Native {
     private static final String TAG = "WayshimNative";
     private static volatile boolean inHostProcess = false;
-    private static volatile boolean rootHostEnabled = false;
     private static volatile Context appContext;
 
     public interface ActivityCallbacks {
@@ -75,15 +73,14 @@ public final class Native {
         inHostProcess = true;
     }
 
-    static void initHostContext(Context context, boolean enableRootHost) {
-        initHostContext(context, enableRootHost, null);
+    static void initHostContext(Context context) {
+        initHostContext(context, null);
     }
 
-    static void initHostContext(Context context, boolean enableRootHost, Runnable onHostReady) {
+    static void initHostContext(Context context, Runnable onHostReady) {
         Context app = context != null ? context.getApplicationContext() : null;
         appContext = app;
-        rootHostEnabled = enableRootHost;
-        if (!inHostProcess && enableRootHost && app != null) {
+        if (!inHostProcess && app != null) {
             WayshimHostClient.prewarmAsync(app, onHostReady);
         } else if (onHostReady != null) {
             onHostReady.run();
@@ -91,17 +88,20 @@ public final class Native {
     }
 
     public Native() {
-        Transport selected = null;
-        if (!inHostProcess && rootHostEnabled && appContext != null) {
-            WayshimHostClient.HostConnection conn = WayshimHostClient.getOrStartConnection(appContext);
-            if (conn != null) {
-                long id = BinderTransport.remoteCreate(conn.binder);
-                if (id > 0) {
-                    selected = new BinderTransport(conn.binder, conn.generation, id);
-                }
-            }
+        if (inHostProcess) {
+            this.transport = new LocalTransport(nativeCreate());
+            return;
         }
-        this.transport = selected != null ? selected : new LocalTransport(nativeCreate());
+        WayshimHostClient.HostConnection conn = appContext != null
+                ? WayshimHostClient.getOrStartConnection(appContext)
+                : null;
+        long id = conn != null ? BinderTransport.remoteCreate(conn.binder) : 0L;
+        if (conn == null || id <= 0L) {
+            Log.e(TAG, "WayshimRootHost unavailable; in-process fallback is disabled");
+            this.transport = new BinderTransport(null, 0L, 0L);
+        } else {
+            this.transport = new BinderTransport(conn.binder, conn.generation, id);
+        }
     }
 
     public void destroy() { transport.destroy(); }

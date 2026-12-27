@@ -123,30 +123,30 @@ public class WayshimHostBridgeTest {
     }
 
     @Test
-    public void hostRecoveryPolicy_backoffFallbackAndWindowReset() {
+    public void hostRecoveryPolicy_backoffAndWindowReset() {
         HostRecoveryPolicy policy = new HostRecoveryPolicy();
-        assertFalse(policy.shouldFallbackToLocal());
+        assertFalse(policy.hasExceededMaxDeaths());
         assertEquals(0, policy.consecutiveDeaths());
 
         assertEquals(1_000L, policy.recordHostDeath(1_000L));
         assertEquals(1, policy.consecutiveDeaths());
-        assertFalse(policy.shouldFallbackToLocal());
+        assertFalse(policy.hasExceededMaxDeaths());
 
         assertEquals(2_000L, policy.recordHostDeath(5_000L));
         assertEquals(2, policy.consecutiveDeaths());
-        assertFalse(policy.shouldFallbackToLocal());
+        assertFalse(policy.hasExceededMaxDeaths());
 
         assertEquals(4_000L, policy.recordHostDeath(10_000L));
         assertEquals(3, policy.consecutiveDeaths());
-        assertTrue(policy.shouldFallbackToLocal());
+        assertTrue(policy.hasExceededMaxDeaths());
 
-        // Quiet period beyond crash window resets count and fallback flag.
+        // Quiet period beyond crash window resets count and exceeded flag.
         assertEquals(1_000L, policy.recordHostDeath(10_000L + HostRecoveryPolicy.CRASH_WINDOW_MS + 1L));
         assertEquals(1, policy.consecutiveDeaths());
-        assertFalse(policy.shouldFallbackToLocal());
+        assertFalse(policy.hasExceededMaxDeaths());
 
         policy.reset();
         assertEquals(0, policy.consecutiveDeaths());
-        assertFalse(policy.shouldFallbackToLocal());
+        assertFalse(policy.hasExceededMaxDeaths());
     }
 }

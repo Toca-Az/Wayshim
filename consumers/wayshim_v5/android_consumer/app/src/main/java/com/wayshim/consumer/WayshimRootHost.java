@@ -240,59 +240,17 @@ public final class WayshimRootHost {
         }
     }
 
-    private void sendCallbackInt(long sessionId, int code, int arg1) {
+    private void sendCallback(long sessionId, int code,
+                              java.util.function.Consumer<Parcel> writer) {
         IBinder cb = clientBinder;
         if (cb == null) return;
         Parcel data = Parcel.obtain();
         try {
             data.writeInterfaceToken(WayshimHostBridge.CLIENT_DESCRIPTOR);
             data.writeLong(sessionId);
-            data.writeInt(arg1);
-            cb.transact(code, data, null, IBinder.FLAG_ONEWAY);
-        } catch (RemoteException ignored) {
-        } finally {
-            data.recycle();
-        }
-    }
-
-    private void sendCallbackTwoInts(long sessionId, int code, int arg1, int arg2) {
-        IBinder cb = clientBinder;
-        if (cb == null) return;
-        Parcel data = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(WayshimHostBridge.CLIENT_DESCRIPTOR);
-            data.writeLong(sessionId);
-            data.writeInt(arg1);
-            data.writeInt(arg2);
-            cb.transact(code, data, null, IBinder.FLAG_ONEWAY);
-        } catch (RemoteException ignored) {
-        } finally {
-            data.recycle();
-        }
-    }
-
-    private void sendCallbackVoid(long sessionId, int code) {
-        IBinder cb = clientBinder;
-        if (cb == null) return;
-        Parcel data = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(WayshimHostBridge.CLIENT_DESCRIPTOR);
-            data.writeLong(sessionId);
-            cb.transact(code, data, null, IBinder.FLAG_ONEWAY);
-        } catch (RemoteException ignored) {
-        } finally {
-            data.recycle();
-        }
-    }
-
-    private void sendCallbackBool(long sessionId, int code, boolean val) {
-        IBinder cb = clientBinder;
-        if (cb == null) return;
-        Parcel data = Parcel.obtain();
-        try {
-            data.writeInterfaceToken(WayshimHostBridge.CLIENT_DESCRIPTOR);
-            data.writeLong(sessionId);
-            data.writeInt(val ? 1 : 0);
+            if (writer != null) {
+                writer.accept(data);
+            }
             cb.transact(code, data, null, IBinder.FLAG_ONEWAY);
         } catch (RemoteException ignored) {
         } finally {
@@ -301,19 +259,8 @@ public final class WayshimRootHost {
     }
 
     private void sendCallbackBytes(long sessionId, int code, byte[] bytes) {
-        IBinder cb = clientBinder;
-        if (cb == null) return;
         if (bytes == null || bytes.length <= WayshimHostBridge.CLIP_CHUNK_THRESHOLD) {
-            Parcel data = Parcel.obtain();
-            try {
-                data.writeInterfaceToken(WayshimHostBridge.CLIENT_DESCRIPTOR);
-                data.writeLong(sessionId);
-                data.writeByteArray(bytes);
-                cb.transact(code, data, null, IBinder.FLAG_ONEWAY);
-            } catch (RemoteException ignored) {
-            } finally {
-                data.recycle();
-            }
+            sendCallback(sessionId, code, data -> data.writeByteArray(bytes));
             return;
         }
         if (bytes.length > WayshimHostBridge.MAX_CLIPBOARD_BYTES) {
@@ -360,7 +307,8 @@ public final class WayshimRootHost {
 
         @SuppressWarnings("unused")
         public void nativeClipListening(boolean enable) {
-            sendCallbackBool(sessionId, WayshimHostBridge.CB_CLIP_LISTENING, enable);
+            sendCallback(sessionId, WayshimHostBridge.CB_CLIP_LISTENING,
+                    p -> p.writeInt(enable ? 1 : 0));
         }
 
         @SuppressWarnings("unused")
@@ -379,17 +327,21 @@ public final class WayshimRootHost {
 
         @SuppressWarnings("unused")
         public void onFallback() {
-            sendCallbackVoid(sessionId, WayshimHostBridge.CB_ON_FALLBACK);
+            sendCallback(sessionId, WayshimHostBridge.CB_ON_FALLBACK, null);
         }
 
         @SuppressWarnings("unused")
         public void onDisplayError(int error) {
-            sendCallbackInt(sessionId, WayshimHostBridge.CB_ON_DISPLAY_ERROR, error);
+            sendCallback(sessionId, WayshimHostBridge.CB_ON_DISPLAY_ERROR,
+                    p -> p.writeInt(error));
         }
 
         @SuppressWarnings("unused")
         public void nativeSetConsumerVar(int var, int value) {
-            sendCallbackTwoInts(sessionId, WayshimHostBridge.CB_SET_CONSUMER_VAR, var, value);
+            sendCallback(sessionId, WayshimHostBridge.CB_SET_CONSUMER_VAR, p -> {
+                p.writeInt(var);
+                p.writeInt(value);
+            });
         }
     }
 
@@ -418,7 +370,7 @@ public final class WayshimRootHost {
                     id = nextSessionId++;
                     sessions.put(id, entry);
                 }
-                n.setStateTarget(() -> sendCallbackVoid(id, WayshimHostBridge.CB_STATE_RUN));
+                n.setStateTarget(() -> sendCallback(id, WayshimHostBridge.CB_STATE_RUN, null));
                 reply.writeNoException();
                 reply.writeLong(id);
                 return true;

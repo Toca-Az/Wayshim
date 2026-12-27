@@ -91,11 +91,12 @@ public class SettingsActivity extends Activity {
     private DisplaySessionService mSessionService;
     private boolean mSessionBound = false;
     private LinearLayout mSessionSectionRoot;
+    private final Runnable mSessionStateListener = this::refreshSessionPageIfVisible;
     private final ServiceConnection mSessionConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             mSessionService = ((DisplaySessionService.LocalBinder) service).getService();
-            mSessionService.setSessionStateListener(SettingsActivity.this::refreshSessionPageIfVisible);
+            mSessionService.addSessionStateListener(mSessionStateListener);
             mSessionService.syncConfiguredSessions();
             refreshSessionPageIfVisible();
         }
@@ -103,7 +104,7 @@ public class SettingsActivity extends Activity {
         @Override
         public void onServiceDisconnected(ComponentName name) {
             if (mSessionService != null) {
-                mSessionService.setSessionStateListener(null);
+                mSessionService.removeSessionStateListener(mSessionStateListener);
             }
             mSessionService = null;
         }
@@ -170,7 +171,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onStop() {
         if (mSessionService != null) {
-            mSessionService.setSessionStateListener(null);
+            mSessionService.removeSessionStateListener(mSessionStateListener);
         }
         if (mSessionBound) {
             unbindService(mSessionConnection);

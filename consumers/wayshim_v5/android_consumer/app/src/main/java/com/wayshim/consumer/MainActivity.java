@@ -202,9 +202,7 @@ public class MainActivity extends Activity
     private int displayRotation = Surface.ROTATION_0;
 
     static {
-        // Loads the single shared .so backing MainActivity, Native and
-        // CameraServices; the last two only declare their natives.
-        System.loadLibrary("wayshim_consumer");
+        // libwayshim_consumer.so is loaded by CameraServices (App) and WayshimRootHost (su).
     }
     // Forwards the current display refresh rate to the compositor
     // its RenderLoop. Re-fires on every onDisplayChanged (e.g. 60/90/120 switch).
@@ -359,10 +357,7 @@ public class MainActivity extends Activity
             Log.i(TAG, "focus remained lost; stopping immersive input");
             if (immersive.isActive())
                 armAutomaticImmersiveEntry();
-            immersive.stop();
-            releaseAllForwardedKeys();
-            releaseScreenTouches();
-            OplusRefreshRateLease.release(this);
+            stopImmersiveAndReleaseInput();
         }
     };
     private final Runnable delayedSurfaceStop = () -> {
@@ -370,10 +365,7 @@ public class MainActivity extends Activity
             Log.i(TAG, "surface remained unavailable; stopping immersive input");
             if (immersive.isActive())
                 armAutomaticImmersiveEntry();
-            immersive.stop();
-            releaseAllForwardedKeys();
-            releaseScreenTouches();
-            OplusRefreshRateLease.release(this);
+            stopImmersiveAndReleaseInput();
         }
     };
 
@@ -655,13 +647,7 @@ public class MainActivity extends Activity
         lifecycleHandler.removeCallbacks(delayedSurfaceStop);
         // A session must never outlive the foreground: leaving the input devices
         // grabbed for a window the user has left is how a tablet gets bricked.
-        if (immersive != null) immersive.stop();
-        OplusRefreshRateLease.release(this);
-        // Before the pipeline stops: a key this window forwarded and never saw
-        // released has to be lifted, or the desktop holds it until the user
-        // presses that key again.
-        releaseAllForwardedKeys();
-        releaseScreenTouches();
+        stopImmersiveAndReleaseInput();
         pointerController.releasePointerCapture(false);
     }
 
@@ -678,10 +664,7 @@ public class MainActivity extends Activity
         automaticImmersive.cancel();
         lifecycleHandler.removeCallbacks(automaticImmersiveEntry);
         lifecycleHandler.removeCallbacks(delayedFocusStop);
-        if (immersive != null) immersive.stop();
-        OplusRefreshRateLease.release(this);
-        releaseAllForwardedKeys();
-        releaseScreenTouches();
+        stopImmersiveAndReleaseInput();
         pointerController.releasePointerCapture(false);
     }
 
@@ -709,13 +692,7 @@ public class MainActivity extends Activity
         abandonMediaAudioFocus();
         inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
         inputBridge.tabletBridge.unregisterDeviceListener();
-        if (immersive != null) immersive.stop();
-        OplusRefreshRateLease.release(this);
-        // Before the pipeline stops: a key this window forwarded and never saw
-        // released has to be lifted, or the desktop holds it until the user
-        // presses that key again.
-        releaseAllForwardedKeys();
-        releaseScreenTouches();
+        stopImmersiveAndReleaseInput();
         pointerController.releasePointerCapture(false);
         if (mRegisteredSocket != null) {
             sWindowsBySocket.remove(mRegisteredSocket, this);
@@ -794,10 +771,7 @@ public class MainActivity extends Activity
             lifecycleHandler.removeCallbacks(delayedSurfaceStop);
             lifecycleHandler.postDelayed(delayedSurfaceStop, SURFACE_STOP_DELAY_MS);
         } else {
-            if (immersive != null) immersive.stop();
-            OplusRefreshRateLease.release(this);
-            releaseAllForwardedKeys();
-            releaseScreenTouches();
+            stopImmersiveAndReleaseInput();
         }
         pointerController.releasePointerCapture(false);
         detachNativeSurface();
@@ -982,10 +956,22 @@ public class MainActivity extends Activity
         }
     }
 
+    private void stopImmersiveAndReleaseInput() {
+        if (immersive != null) immersive.stop();
+        // Before the pipeline stops: a key this window forwarded and never saw
+        // released has to be lifted, or the desktop holds it until the user
+        // presses that key again.
+        releaseAllForwardedKeys();
+        releaseScreenTouches();
+        syncOplusRefreshRatePolicy();
+    }
+
     private void syncOplusRefreshRatePolicy() {
         if (sessionController != null) {
             sessionController.syncOplusRefreshRatePolicy(
                     immersiveActive, mResumed, hasWindowFocus());
+        } else {
+            OplusRefreshRateLease.release(this);
         }
     }
 

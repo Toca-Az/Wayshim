@@ -40,10 +40,6 @@ public final class DisplaySessionService extends Service {
     private static final String FG_CHANNEL_ID = "wayshim_session_channel";
     private static final int FG_NOTIFICATION_ID = 1001;
 
-    static {
-        System.loadLibrary("wayshim_consumer");
-    }
-
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
         super.attachBaseContext(LocaleHelper.wrap(newBase));
@@ -74,7 +70,6 @@ public final class DisplaySessionService extends Service {
     private final Map<String, SessionEntry> sessions = new LinkedHashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private FileObserver containersObserver;
-    private volatile Runnable sessionStateListener;
     private final Set<Runnable> sessionStateListeners = new LinkedHashSet<>();
     private final java.util.concurrent.atomic.AtomicLong nextConnectSeq =
             new java.util.concurrent.atomic.AtomicLong(0);
@@ -301,10 +296,6 @@ public final class DisplaySessionService extends Service {
         notifySessionStateChanged();
     }
 
-    public void setSessionStateListener(Runnable listener) {
-        this.sessionStateListener = listener;
-    }
-
     public void addSessionStateListener(Runnable listener) {
         if (listener == null) {
             return;
@@ -389,10 +380,6 @@ public final class DisplaySessionService extends Service {
             } else {
                 e.connectedOrder = 0;
             }
-        }
-        Runnable listener = sessionStateListener;
-        if (listener != null) {
-            mainHandler.post(listener);
         }
         List<Runnable> extra;
         synchronized (sessionStateListeners) {

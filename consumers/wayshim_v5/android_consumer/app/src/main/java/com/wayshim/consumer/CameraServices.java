@@ -13,6 +13,10 @@ package com.wayshim.consumer;
  * service can be created/destroyed from {@code MainActivity}.
  */
 public class CameraServices {
+    static {
+        System.loadLibrary("wayshim_consumer");
+    }
+
     static native void nativeSetCameraSocketPath(String path);
     static native void nativeInitCameraService();
     static native void nativeDestroyCameraService();

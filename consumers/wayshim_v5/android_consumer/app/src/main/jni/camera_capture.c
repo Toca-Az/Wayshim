@@ -186,7 +186,6 @@ static void on_frame_available(void *context, AImageReader *reader)
         }
         TracyCZoneEnd(zFanout);
         g_cam.slot_pending[cam][slot] = sent;
-        g_cam.last_sent[cam] = sent;
         g_cam.cur_slot[cam] = slot ^ 1;
         pthread_mutex_unlock(&g_cam.slot_lock[cam]);
         cam_release_snapshot(snap, n);

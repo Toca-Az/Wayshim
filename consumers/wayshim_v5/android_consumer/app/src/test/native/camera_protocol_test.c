@@ -23,13 +23,6 @@ static int g_failures = 0;
 
 /* ---- Minimal NDK & JNI stubs for host testing ---- */
 
-wc_fd_watch_t *wc_watch_fd(wc_core_t *core, int fd, uint32_t mask,
-                           wc_fd_callback_t cb, void *userdata)
-{ (void)core; (void)fd; (void)mask; (void)cb; (void)userdata; return NULL; }
-
-void wc_unwatch_fd(wc_core_t *core, wc_fd_watch_t *watch)
-{ (void)core; (void)watch; }
-
 struct AImage {
     int32_t w, h;
     int32_t num_planes;

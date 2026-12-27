@@ -35,8 +35,6 @@ struct camera_client {
     int   stream_local[MAX_CAMERAS], stream_remote[MAX_CAMERAS];
     int   alloc_fds[1 + MAX_CAMERAS];   /* { ctrl_remote, stream_remote[0..N-1] } */
 
-    wc_fd_watch_t *ctrl_watch;
-    wc_fd_watch_t *stream_watch[MAX_CAMERAS];
     struct cam_stream_watch_ctx stream_ctx[MAX_CAMERAS];
 
     uint8_t ctrl_rx[sizeof(struct camera_ctrl_msg) + 256];
@@ -78,7 +76,6 @@ struct camera_hw {
     uint8_t *shm_ptr[MAX_CAMERAS];
     size_t   slot_bytes[MAX_CAMERAS];
     int      cur_slot[MAX_CAMERAS];                    /* reader write cursor (reader only) */
-    int      last_sent[MAX_CAMERAS];                   /* #recorders the last frame went to */
     int      slot_pending[MAX_CAMERAS][CAMERA_SLOTS];  /* outstanding DONEs per slot */
     uint32_t slot_seq[MAX_CAMERAS][CAMERA_SLOTS];      /* monotonic frame seq per slot */
     pthread_mutex_t slot_lock[MAX_CAMERAS];            /* guards slot_pending & slot_seq */
@@ -94,8 +91,6 @@ struct camera_hw {
     struct camera_client **clients;
     size_t clients_cap;
 
-    wc_core_t     *core;
-    wc_fd_watch_t *listen_watch;
     int            listen_fd;
     int            epoll_fd;
     int            wake_efd;
@@ -124,11 +119,8 @@ struct camera_client **cam_snapshot_clients(int *out_n);
 void cam_release_snapshot(struct camera_client **arr, int n);
 bool cam_frame_ready(struct camera_client *c, int cam, int slot,
                      int w, int h, int fmt, uint32_t seq);
-void on_cam_listen_event(int fd, uint32_t mask, void *userdata);
 void cam_stop_epoll_thread(void);
 void cam_start_epoll_thread_if_needed(void);
-void cam_attach_client_watches(struct camera_client *c, wc_core_t *core);
-void cam_detach_client_watches(struct camera_client *c, wc_core_t *core);
 void cam_client_destroy_now(struct camera_client *c);
 
 #endif /* CAMERA_SERVICE_INTERNAL_H */

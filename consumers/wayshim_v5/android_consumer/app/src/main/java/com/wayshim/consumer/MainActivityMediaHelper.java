@@ -86,7 +86,7 @@ final class MainActivityMediaHelper {
         if (mCameraInited) return;
         if (act.checkSelfPermission(Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
-            CameraServices.nativeInitCameraService(act);
+            CameraServices.nativeInitCameraService();
             mCameraInited = true;
         } else {
             act.requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
@@ -136,7 +136,7 @@ final class MainActivityMediaHelper {
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted && !mCameraInited && store.isCameraEnabled()) {
-                CameraServices.nativeInitCameraService(act);
+                CameraServices.nativeInitCameraService();
                 mCameraInited = true;
             }
         }

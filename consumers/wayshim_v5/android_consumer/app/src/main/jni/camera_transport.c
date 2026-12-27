@@ -128,7 +128,6 @@ static void client_start_record(struct camera_client *c, int cam, int w, int h)
         /* First recorder: reset the shared slot state before the reader thread starts. */
         pthread_mutex_lock(&g_cam.slot_lock[cam]);
         g_cam.cur_slot[cam] = 0;
-        g_cam.last_sent[cam] = 0;
         for (int s = 0; s < CAMERA_SLOTS; s++) {
             g_cam.slot_pending[cam][s] = 0;
             if (++g_cam.slot_seq[cam][s] == 0)
@@ -360,12 +359,12 @@ static void cam_wake_epoll(void)
     }
 }
 
-static bool handle_cam_ctrl_event(int fd, uint32_t mask, struct camera_client *c)
+static bool handle_cam_ctrl_event(int fd, uint32_t events, struct camera_client *c)
 {
     if (!c || !g_cam.running)
         return false;
 
-    if (mask & (WC_EVENT_HANGUP | WC_EVENT_ERROR)) {
+    if (events & (EPOLLHUP | EPOLLERR)) {
         if (c->standalone) {
             LOGI("standalone camera client %p disconnected", c->owner);
             return true;
@@ -373,7 +372,7 @@ static bool handle_cam_ctrl_event(int fd, uint32_t mask, struct camera_client *c
         return false;
     }
 
-    if (!(mask & WC_EVENT_READABLE))
+    if (!(events & EPOLLIN))
         return false;
 
     for (;;) {
@@ -421,42 +420,13 @@ static bool handle_cam_ctrl_event(int fd, uint32_t mask, struct camera_client *c
     }
 }
 
-static void on_cam_ctrl_event(int fd, uint32_t mask, void *userdata)
+static void handle_cam_stream_event(int fd, struct camera_client *c, int cam)
 {
-    struct camera_client *c = userdata;
-    if (handle_cam_ctrl_event(fd, mask, c) && c) {
-        camera_release_client(c->owner);
-    }
-}
-
-static void on_cam_stream_event(int fd, uint32_t mask, void *userdata)
-{
-    (void)mask;
-    struct cam_stream_watch_ctx *ctx = userdata;
-    if (!ctx || !ctx->client || !g_cam.running)
+    if (!c || !g_cam.running)
         return;
     struct cam_stream_msg m;
     if (recv(fd, &m, sizeof(m), MSG_DONTWAIT) == (ssize_t)sizeof(m))
-        stream_handle_msg(ctx->client, ctx->cam, &m);
-}
-
-void on_cam_listen_event(int fd, uint32_t mask, void *userdata)
-{
-    (void)mask;
-    (void)userdata;
-    if (!g_cam.running)
-        return;
-    cam_accept_standalone_clients(fd);
-}
-
-static uint32_t epoll_to_wc_mask(uint32_t ev)
-{
-    uint32_t m = 0U;
-    if (ev & EPOLLIN) m |= WC_EVENT_READABLE;
-    if (ev & EPOLLOUT) m |= WC_EVENT_WRITABLE;
-    if (ev & EPOLLHUP) m |= WC_EVENT_HANGUP;
-    if (ev & EPOLLERR) m |= WC_EVENT_ERROR;
-    return m;
+        stream_handle_msg(c, cam, &m);
 }
 
 static void *cam_epoll_thread_main(void *arg)
@@ -472,7 +442,7 @@ static void *cam_epoll_thread_main(void *arg)
         }
         for (int i = 0; i < nfds; i++) {
             void *ptr = events[i].data.ptr;
-            uint32_t mask = epoll_to_wc_mask(events[i].events);
+            uint32_t ev = events[i].events;
             if (ptr == &g_cam.wake_efd) {
                 uint64_t val = 0;
                 while (read(g_cam.wake_efd, &val, sizeof(val)) > 0) {}
@@ -491,7 +461,7 @@ static void *cam_epoll_thread_main(void *arg)
             for (int k = 0; k < n && !handled; k++) {
                 struct camera_client *c = snap[k];
                 if (ptr == c) {
-                    if (handle_cam_ctrl_event(c->ctrl_local, mask, c)) {
+                    if (handle_cam_ctrl_event(c->ctrl_local, ev, c)) {
                         release_owner = c->owner;
                     }
                     handled = true;
@@ -499,7 +469,7 @@ static void *cam_epoll_thread_main(void *arg)
                 }
                 for (int cam = 0; cam < g_cam.num_cameras; cam++) {
                     if (ptr == &c->stream_ctx[cam]) {
-                        on_cam_stream_event(c->stream_local[cam], mask, &c->stream_ctx[cam]);
+                        handle_cam_stream_event(c->stream_local[cam], c, cam);
                         handled = true;
                         break;
                     }
@@ -535,7 +505,7 @@ void cam_stop_epoll_thread(void)
 void cam_start_epoll_thread_if_needed(void)
 {
     pthread_mutex_lock(&s_cam_sock_lock);
-    if (!g_cam.ready || g_cam.core != NULL || g_cam.listen_fd < 0 || g_cam.epoll_running) {
+    if (!g_cam.ready || g_cam.listen_fd < 0 || g_cam.epoll_running) {
         pthread_mutex_unlock(&s_cam_sock_lock);
         return;
     }
@@ -581,61 +551,21 @@ void cam_start_epoll_thread_if_needed(void)
     }
 }
 
-void cam_attach_client_watches(struct camera_client *c, wc_core_t *core)
+static void cam_sync_client_epoll(struct camera_client *c, bool add)
 {
-    if (!c)
+    if (!c || g_cam.epoll_fd < 0)
         return;
-    if (!core) {
-        if (g_cam.epoll_fd >= 0) {
-            if (c->ctrl_local >= 0)
-                cam_epoll_sync_fd(c->ctrl_local, true, c);
-            for (int i = 0; i < g_cam.num_cameras; i++) {
-                if (c->stream_local[i] >= 0) {
-                    c->stream_ctx[i].client = c;
-                    c->stream_ctx[i].cam = i;
-                    cam_epoll_sync_fd(c->stream_local[i], true, &c->stream_ctx[i]);
-                }
-            }
-        }
-        return;
-    }
-    if (c->ctrl_local >= 0 && !c->ctrl_watch) {
-        c->ctrl_watch = wc_watch_fd(
-            core, c->ctrl_local, WC_EVENT_READABLE, on_cam_ctrl_event, c);
-    }
+    if (c->ctrl_local >= 0)
+        cam_epoll_sync_fd(c->ctrl_local, add, add ? c : NULL);
     for (int i = 0; i < g_cam.num_cameras; i++) {
-        if (c->stream_local[i] >= 0 && !c->stream_watch[i]) {
-            c->stream_ctx[i].client = c;
-            c->stream_ctx[i].cam = i;
-            c->stream_watch[i] = wc_watch_fd(
-                core, c->stream_local[i], WC_EVENT_READABLE,
-                on_cam_stream_event, &c->stream_ctx[i]);
-        }
-    }
-}
-
-void cam_detach_client_watches(struct camera_client *c, wc_core_t *core)
-{
-    if (!c)
-        return;
-    if (g_cam.epoll_fd >= 0) {
-        if (c->ctrl_local >= 0)
-            cam_epoll_sync_fd(c->ctrl_local, false, NULL);
-        for (int i = 0; i < MAX_CAMERAS; i++) {
-            if (c->stream_local[i] >= 0)
+        if (c->stream_local[i] >= 0) {
+            if (add) {
+                c->stream_ctx[i].client = c;
+                c->stream_ctx[i].cam = i;
+                cam_epoll_sync_fd(c->stream_local[i], true, &c->stream_ctx[i]);
+            } else {
                 cam_epoll_sync_fd(c->stream_local[i], false, NULL);
-        }
-    }
-    if (!core)
-        return;
-    if (c->ctrl_watch) {
-        wc_unwatch_fd(core, c->ctrl_watch);
-        c->ctrl_watch = NULL;
-    }
-    for (int i = 0; i < MAX_CAMERAS; i++) {
-        if (c->stream_watch[i]) {
-            wc_unwatch_fd(core, c->stream_watch[i]);
-            c->stream_watch[i] = NULL;
+            }
         }
     }
 }
@@ -643,7 +573,7 @@ void cam_detach_client_watches(struct camera_client *c, wc_core_t *core)
 /* Free everything in a client. Caller guarantees it is unlinked and busy==0. */
 void cam_client_destroy_now(struct camera_client *c)
 {
-    cam_detach_client_watches(c, g_cam.core);
+    cam_sync_client_epoll(c, false);
     if (c->ctrl_local  >= 0) close(c->ctrl_local);
     if (c->ctrl_remote >= 0) close(c->ctrl_remote);
     for (int i = 0; i < g_cam.num_cameras; i++) {
@@ -689,7 +619,7 @@ static struct camera_client *camera_client_create_ex(void *owner, bool standalon
     pthread_mutex_lock(&g_cam.clients_lock);
     registry_add_locked(c);
     pthread_mutex_unlock(&g_cam.clients_lock);
-    cam_attach_client_watches(c, g_cam.core);
+    cam_sync_client_epoll(c, true);
     LOGI("camera client %p created (%d cameras, standalone=%d)",
          c->owner, g_cam.num_cameras, standalone ? 1 : 0);
     return c;

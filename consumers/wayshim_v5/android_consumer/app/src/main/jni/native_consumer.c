@@ -202,7 +202,6 @@ Java_com_wayshim_consumer_Native_nativeDestroy(JNIEnv *env, jclass clazz, jlong 
     topapp_restore_tree(s);
     wc_core_t *old_core = wc_detach_core_locked(s);
     if (old_core) {
-        camera_service_detach_core(old_core);
         wc_set_surface_control(old_core, NULL, NULL, 0, 0, 0, 0, 0, false);
         wc_stop(old_core);
         wc_destroy(old_core);
@@ -270,11 +269,7 @@ Java_com_wayshim_consumer_Native_nativeSetFocused(
                                clip_sock, sizeof(clip_sock), &has_suffix);
         if (!has_suffix) {
             camera_service_set_socket_path(cam_sock);
-            if (s->wc_core)
-                camera_service_attach_core(s->wc_core);
         }
-    } else if (s->wc_core) {
-        camera_service_detach_core(s->wc_core);
     }
     pthread_mutex_lock(&s->input_lock);
     if (s->wc_core) {
@@ -542,7 +537,6 @@ Java_com_wayshim_consumer_Native_nativeStart(
         wc_topapp_worker_stop(s);
         wc_core_t *old_core = wc_detach_core_locked(s);
         if (old_core) {
-            camera_service_detach_core(old_core);
             wc_set_surface_control(old_core, NULL, NULL, 0, 0, 0, 0, 0, false);
             wc_stop(old_core);
             wc_destroy(old_core);
@@ -650,7 +644,6 @@ Java_com_wayshim_consumer_Native_nativeStart(
         clipboard_bridge_set_socket_path(s->clipboard, clip_sock);
         if (!has_suffix && (s->window != NULL || s->is_focused)) {
             camera_service_set_socket_path(cam_sock);
-            camera_service_attach_core(s->wc_core);
         }
     }
     audio_start(s->audio, s->wc_core);
@@ -679,7 +672,6 @@ Java_com_wayshim_consumer_Native_nativeStop(
 
     wc_core_t *old_core = wc_detach_core_locked(s);
     if (old_core) {
-        camera_service_detach_core(old_core);
         wc_set_surface_control(old_core, NULL, NULL, 0, 0, 0, 0, 0, false);
         wc_stop(old_core);
         wc_destroy(old_core);

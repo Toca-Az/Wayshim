@@ -37,7 +37,7 @@ import java.util.Map;
  * Root Overlay View managing Execution Mode and Fullscreen HUD Editor Mode (PUBG/FreeFire style).
  * Handles separate Portrait/Landscape layouts, dynamic collision snapping, guidelines, and property inspector.
  */
-public final class HudOverlayView extends FrameLayout implements IModifierProvider {
+public final class HudOverlayView extends FrameLayout {
 
     public interface HudHost {
         void sendKey(int action, int evdevCode); // 0=down, 1=up
@@ -994,19 +994,8 @@ public final class HudOverlayView extends FrameLayout implements IModifierProvid
         return super.onTouchEvent(event);
     }
 
-    // ---- IModifierProvider: modifier latch ----
+    // ---- Modifier latch ----
 
-    @Override
-    public boolean hasActiveModifier() {
-        return mActionDispatcher.hasActiveModifier();
-    }
-
-    @Override
-    public void sendKeyComboFromExternal(int evdevScancode) {
-        mActionDispatcher.sendKeyComboFromExternal(mHost, evdevScancode);
-    }
-
-    @Override
     public void reset() {
         mActionDispatcher.reset(mHost);
     }

@@ -20,22 +20,6 @@ final class HudActionDispatcher {
 
     private final Map<Integer, ModState> mModifiers = new HashMap<>();
 
-    boolean hasActiveModifier() {
-        for (ModState m : mModifiers.values()) {
-            if (m.active) return true;
-        }
-        return false;
-    }
-
-    void sendKeyComboFromExternal(HudOverlayView.HudHost host, int evdevScancode) {
-        sendWithModifiers(host, () -> {
-            if (host != null) {
-                host.sendKey(0, evdevScancode);
-                host.sendKey(1, evdevScancode);
-            }
-        });
-    }
-
     void reset(HudOverlayView.HudHost host) {
         for (ModState m : mModifiers.values()) {
             if (m.active && host != null) host.sendKey(1, m.evdev);

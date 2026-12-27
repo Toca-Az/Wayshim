@@ -179,7 +179,7 @@ static void on_frame_available(void *context, AImageReader *reader)
             struct camera_client *c = snap[i];
             if (!atomic_load_explicit(&c->recording[cam], memory_order_acquire))
                 continue;
-            if (cam_frame_ready(c, cam, slot, w, h, fmt)) {
+            if (cam_frame_ready(c, cam, slot, w, h, fmt, seq)) {
                 c->pending_slot_seq[cam][slot] = seq;
                 sent++;
             }
@@ -367,8 +367,11 @@ static void cam_stop_locked(int id)
     if (g_cam.session_output[id]) { ACaptureSessionOutput_free(g_cam.session_output[id]); g_cam.session_output[id] = NULL; }
     if (g_cam.out_container[id]) { ACaptureSessionOutputContainer_free(g_cam.out_container[id]); g_cam.out_container[id] = NULL; }
     if (g_cam.reader[id]) {
-        /* Disarm listener first to prevent on_frame_available callback during teardown */
+        /* 1) Disarm listener so no new callbacks enter,
+         * 2) Wait for any already-entered on_frame_available() to exit
+         *    (zero-polling condvar barrier) BEFORE deleting the AImageReader. */
         AImageReader_setImageListener(g_cam.reader[id], NULL);
+        cam_wait_callbacks_idle();
         AImageReader_delete(g_cam.reader[id]);   /* invalidates its window */
         g_cam.reader[id] = NULL;
         g_cam.window[id] = NULL;
@@ -393,6 +396,14 @@ void cam_pause_recording(int id)
     pthread_mutex_lock(&g_cam.cap_lock);
     cam_pause_locked(id);
     pthread_mutex_unlock(&g_cam.cap_lock);
+}
+
+void cam_wait_callbacks_idle(void)
+{
+    pthread_mutex_lock(&g_cam.cb_barrier_lock);
+    while (g_cam.in_flight_callbacks > 0)
+        pthread_cond_wait(&g_cam.cb_barrier_cond, &g_cam.cb_barrier_lock);
+    pthread_mutex_unlock(&g_cam.cb_barrier_lock);
 }
 
 void cam_stop_recording(int id)

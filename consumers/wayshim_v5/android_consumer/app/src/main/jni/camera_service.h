@@ -37,9 +37,9 @@
  *   SHARED by all recorders. The AImageReader callback packs each frame as NV21 straight
  *   into a slot, then notifies every recorder over its stream_fd. The two ends ping-pong
  *   the two slots:
- *     0. consumer writes slot s, sends READY(s, w, h) to every recorder
+ *     0. consumer writes slot s, sends READY(s, w, h, seq) to every recorder
  *     1. consumer advances to the other slot for the next frame
- *     2. each producer copies slot s out, sends DONE(s)
+ *     2. each producer copies slot s out, sends DONE(s, seq)
  *     3. consumer waits for DONE from ALL recorders before reusing slot s (1s timeout)
  */
 
@@ -67,12 +67,13 @@ struct cam_stream_msg {
     uint16_t fmt;        /* READY: CAM_FMT_* pixel format; else 0 */
     uint32_t a;          /* SHM_OFFER: slot_bytes; READY: width  */
     uint32_t b;          /* READY: height                       */
-} __attribute__((packed));   /* 12 bytes */
+    uint32_t seq;        /* READY / DONE: monotonic frame sequence */
+} __attribute__((packed));   /* 16 bytes */
 
 #define CAM_STREAM_GET_SHM   1  /* producer->consumer: please offer the shm fd          */
 #define CAM_STREAM_SHM_OFFER 2  /* consumer->producer: + shm fd (SCM_RIGHTS), a=slot_bytes */
-#define CAM_STREAM_READY     3  /* consumer->producer: slot ready; fmt, a=w, b=h        */
-#define CAM_STREAM_DONE      4  /* producer->consumer: slot copied out, free to reuse   */
+#define CAM_STREAM_READY     3  /* consumer->producer: slot ready; fmt, a=w, b=h, seq   */
+#define CAM_STREAM_DONE      4  /* producer->consumer: slot copied out, must echo seq   */
 
 /* Pixel format of the data in a slot (carried in READY.fmt). The consumer ships the
  * camera's native layout and the producer announces the matching PipeWire format, so

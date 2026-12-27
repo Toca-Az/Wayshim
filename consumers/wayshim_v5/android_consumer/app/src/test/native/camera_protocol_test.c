@@ -172,7 +172,7 @@ media_status_t AImageReader_acquireLatestImage(AImageReader *r, AImage **out)
         g_in_acquire_now = 0;
     }
     pthread_mutex_unlock(&g_hook_mtx);
-    if (!g_has_next_image)
+    if (!g_has_next_image || r->w <= 0)
         return -1;
     AImage *img = malloc(sizeof(*img));
     *img = g_next_image;
@@ -258,9 +258,9 @@ static void send_stop_record(int ctrl_fd, uint8_t cam)
     assert(send(ctrl_fd, buf, sizeof(buf), 0) == (ssize_t)sizeof(buf));
 }
 
-static void send_done(int stream_fd, uint8_t slot)
+static void send_done(int stream_fd, uint8_t slot, uint32_t seq)
 {
-    struct cam_stream_msg m = { .type = CAM_STREAM_DONE, .slot = slot, .fmt = 0, .a = 0, .b = 0 };
+    struct cam_stream_msg m = { .type = CAM_STREAM_DONE, .slot = slot, .fmt = 0, .a = 0, .b = 0, .seq = seq };
     assert(send(stream_fd, &m, sizeof(m), 0) == (ssize_t)sizeof(m));
 }
 
@@ -331,13 +331,17 @@ int main(void)
     struct cam_stream_msg m;
     CHECK(recv_ready_timeout(c1.stream_fd, &m, 50) < 0, "oversized frame dropped without READY");
 
-    /* 2. BUG-01: duplicate DONE from c1 must NOT release c2's pending slot */
+    /* 2. BUG-01: duplicate DONE & seq=0 bypass rejected */
     trigger_frame(640, 480);
-    CHECK(recv_ready_timeout(c1.stream_fd, &m, 500) == 0 && m.slot == 0, "c1 received READY slot 0");
-    CHECK(recv_ready_timeout(c2.stream_fd, &m, 500) == 0 && m.slot == 0, "c2 received READY slot 0");
+    struct cam_stream_msg m1, m2;
+    CHECK(recv_ready_timeout(c1.stream_fd, &m1, 500) == 0 && m1.slot == 0 && m1.seq != 0,
+          "c1 received READY slot 0 with non-zero seq");
+    CHECK(recv_ready_timeout(c2.stream_fd, &m2, 500) == 0 && m2.slot == 0 && m2.seq == m1.seq,
+          "c2 received READY slot 0 with matching seq");
 
-    send_done(c1.stream_fd, 0);
-    send_done(c1.stream_fd, 0); /* duplicate DONE! */
+    send_done(c1.stream_fd, 0, m1.seq);
+    send_done(c1.stream_fd, 0, m1.seq); /* duplicate DONE! */
+    send_done(c2.stream_fd, 0, 0);      /* zero-seq bypass must be rejected! */
     for (int i = 0; i < 50; i++) {
         struct timespec ts = { 0, 1000000 };
         nanosleep(&ts, NULL);
@@ -345,9 +349,9 @@ int main(void)
     pthread_mutex_lock(&g_cam.slot_lock[0]);
     int pending_after_dup = g_cam.slot_pending[0][0];
     pthread_mutex_unlock(&g_cam.slot_lock[0]);
-    CHECK(pending_after_dup == 1, "duplicate DONE from c1 did not clear c2 pending");
+    CHECK(pending_after_dup == 1, "duplicate DONE and seq=0 did not clear c2 pending");
 
-    send_done(c2.stream_fd, 0);
+    send_done(c2.stream_fd, 0, m2.seq);
     for (int i = 0; i < 50; i++) {
         struct timespec ts = { 0, 1000000 };
         nanosleep(&ts, NULL);
@@ -359,18 +363,56 @@ int main(void)
     pthread_mutex_lock(&g_cam.slot_lock[0]);
     int pending_after_c2 = g_cam.slot_pending[0][0];
     pthread_mutex_unlock(&g_cam.slot_lock[0]);
-    CHECK(pending_after_c2 == 0, "c2 DONE cleared slot_pending to 0");
+    CHECK(pending_after_c2 == 0, "c2 DONE with matching seq cleared slot_pending to 0");
 
-    /* 3. BUG-03: closed client stream_fd must NOT increment slot_pending */
+    /* 3. BUG-01: timeout reclaim + late DONE from old seq must NOT release new frame */
+    trigger_frame(640, 480); /* slot 1 */
+    CHECK(recv_ready_timeout(c1.stream_fd, &m1, 500) == 0 && m1.slot == 1, "c1 received READY slot 1");
+    CHECK(recv_ready_timeout(c2.stream_fd, &m2, 500) == 0 && m2.slot == 1, "c2 received READY slot 1");
+    uint32_t stale_seq = m2.seq;
+    send_done(c1.stream_fd, 1, m1.seq);
+    /* c2 intentionally does NOT ack slot 1; advance slot 0 then slot 1 to trigger 1s timeout */
+    trigger_frame(640, 480); /* slot 0 */
+    CHECK(recv_ready_timeout(c1.stream_fd, &m1, 500) == 0 && m1.slot == 0, "c1 received READY slot 0");
+    CHECK(recv_ready_timeout(c2.stream_fd, &m2, 500) == 0 && m2.slot == 0, "c2 received READY slot 0");
+    send_done(c1.stream_fd, 0, m1.seq);
+    send_done(c2.stream_fd, 0, m2.seq);
+
+    trigger_frame(640, 480); /* slot 1: times out waiting for c2, packs new frame with new seq */
+    CHECK(recv_ready_timeout(c1.stream_fd, &m1, 500) == 0 && m1.slot == 1, "c1 received new READY slot 1");
+    CHECK(recv_ready_timeout(c2.stream_fd, &m2, 500) == 0 && m2.slot == 1 && m2.seq != stale_seq,
+          "c2 received new READY slot 1 with incremented seq");
+
+    send_done(c2.stream_fd, 1, stale_seq); /* late DONE for old frame! */
+    for (int i = 0; i < 30; i++) {
+        struct timespec ts = { 0, 1000000 };
+        nanosleep(&ts, NULL);
+    }
+    pthread_mutex_lock(&g_cam.slot_lock[0]);
+    int pending_after_late = g_cam.slot_pending[0][1];
+    pthread_mutex_unlock(&g_cam.slot_lock[0]);
+    CHECK(pending_after_late == 2, "late DONE with stale seq did not decrement new frame slot_pending");
+    send_done(c1.stream_fd, 1, m1.seq);
+    send_done(c2.stream_fd, 1, m2.seq);
+    for (int i = 0; i < 50; i++) {
+        struct timespec ts = { 0, 1000000 };
+        nanosleep(&ts, NULL);
+        pthread_mutex_lock(&g_cam.slot_lock[0]);
+        int p = g_cam.slot_pending[0][1];
+        pthread_mutex_unlock(&g_cam.slot_lock[0]);
+        if (p == 0) break;
+    }
+
+    /* 4. BUG-03: closed client stream_fd must NOT increment slot_pending */
     close(c2.stream_fd);
     c2.stream_fd = -1;
-    trigger_frame(640, 480); /* slot 1 */
-    CHECK(recv_ready_timeout(c1.stream_fd, &m, 500) == 0 && m.slot == 1, "c1 received READY slot 1");
+    trigger_frame(640, 480); /* slot 0 */
+    CHECK(recv_ready_timeout(c1.stream_fd, &m1, 500) == 0 && m1.slot == 0, "c1 received READY slot 0");
     pthread_mutex_lock(&g_cam.slot_lock[0]);
-    int pending_closed = g_cam.slot_pending[0][1];
+    int pending_closed = g_cam.slot_pending[0][0];
     pthread_mutex_unlock(&g_cam.slot_lock[0]);
     CHECK(pending_closed == 1, "failed sendmsg to closed c2 not counted in slot_pending");
-    send_done(c1.stream_fd, 1);
+    send_done(c1.stream_fd, 0, m1.seq);
 
     /* 4. STOP_RECORD clears pending ack immediately */
     send_stop_record(c2.ctrl_fd, 0);

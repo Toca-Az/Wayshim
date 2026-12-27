@@ -11,12 +11,9 @@
 
 #include "socket_utils.h"
 
-/* ---------------------------------------------------------------
- * Client registry. clients_lock guards the array and every client's
- * busy/recording fields. A snapshot bumps busy on each client so worker
- * threads can use them without holding clients_lock across the (brief,
- * non-blocking) per-frame work; camera_release_client waits for busy==0.
- * --------------------------------------------------------------- */
+/* clients_lock guards the array, rec_count, and client busy/recording updates.
+ * A snapshot bumps busy on each client so worker threads can use them without
+ * holding clients_lock across per-frame work; camera_release_client waits for busy==0. */
 
 static void registry_add_locked(struct camera_client *c)
 {
@@ -75,9 +72,11 @@ void cam_release_snapshot(struct camera_client **arr, int n)
 }
 
 static bool send_stream(int sock, uint8_t type, uint8_t slot, uint16_t fmt,
-                        uint32_t a, uint32_t b, int fd)
+                        uint32_t a, uint32_t b, uint32_t seq, int fd)
 {
-    struct cam_stream_msg m = { .type = type, .slot = slot, .fmt = fmt, .a = a, .b = b };
+    struct cam_stream_msg m = {
+        .type = type, .slot = slot, .fmt = fmt, .a = a, .b = b, .seq = seq
+    };
     struct iovec iov = { .iov_base = &m, .iov_len = sizeof(m) };
     union { char buf[CMSG_SPACE(sizeof(int))]; struct cmsghdr align; } cmsg;
     struct msghdr msg = { .msg_iov = &iov, .msg_iovlen = 1 };
@@ -97,10 +96,11 @@ static bool send_stream(int sock, uint8_t type, uint8_t slot, uint16_t fmt,
     return true;
 }
 
-bool cam_frame_ready(struct camera_client *c, int cam, int slot, int w, int h, int fmt)
+bool cam_frame_ready(struct camera_client *c, int cam, int slot,
+                     int w, int h, int fmt, uint32_t seq)
 {
     return send_stream(c->stream_local[cam], CAM_STREAM_READY, (uint8_t)slot,
-                       (uint16_t)fmt, (uint32_t)w, (uint32_t)h, -1);
+                       (uint16_t)fmt, (uint32_t)w, (uint32_t)h, seq, -1);
 }
 
 /* ---------------------------------------------------------------
@@ -240,19 +240,19 @@ static void stream_handle_msg(struct camera_client *c, int cam, const struct cam
         }
         /* Every recorder of this camera is handed the SAME shared region. */
         send_stream(c->stream_local[cam], CAM_STREAM_SHM_OFFER, 0, 0,
-                    (uint32_t)g_cam.slot_bytes[cam], 0, g_cam.shm_fd[cam]);
+                    (uint32_t)g_cam.slot_bytes[cam], 0, 0, g_cam.shm_fd[cam]);
         LOGI("stream cam=%d: offered shared shm (%zu B/slot)", cam, g_cam.slot_bytes[cam]);
         break;
     case CAM_STREAM_DONE:
         /* One producer finished reading the slot; wake the reader once all have.
-         * Validate per-client pending_slot_seq against current slot_seq so
-         * duplicate DONEs or late DONEs after timeout cannot release another client's slot. */
+         * Strictly require m->seq == cur_seq (no zero-seq bypass) so duplicate DONEs
+         * or late DONEs after timeout/slot-reuse cannot release another frame. */
         if (m->slot < CAMERA_SLOTS) {
             pthread_mutex_lock(&g_cam.slot_lock[cam]);
             uint32_t cur_seq = g_cam.slot_seq[cam][m->slot];
             if (cur_seq != 0 &&
-                c->pending_slot_seq[cam][m->slot] == cur_seq &&
-                (m->a == 0 || m->a == cur_seq)) {
+                m->seq == cur_seq &&
+                c->pending_slot_seq[cam][m->slot] == cur_seq) {
                 c->pending_slot_seq[cam][m->slot] = 0;
                 if (g_cam.slot_pending[cam][m->slot] > 0 &&
                     --g_cam.slot_pending[cam][m->slot] == 0)
@@ -660,8 +660,10 @@ static struct camera_client *camera_client_create_ex(void *owner, bool standalon
     c->owner = standalone ? (void *)c : owner;
     c->standalone = standalone;
     c->ctrl_local = c->ctrl_remote = -1;
-    for (int i = 0; i < MAX_CAMERAS; i++)
+    for (int i = 0; i < MAX_CAMERAS; i++) {
+        atomic_init(&c->recording[i], false);
         c->stream_local[i] = c->stream_remote[i] = -1;
+    }
 
     int sv[2];
     if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, sv) < 0) {

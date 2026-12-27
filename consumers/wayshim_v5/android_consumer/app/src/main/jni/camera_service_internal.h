@@ -42,7 +42,7 @@ struct camera_client {
     uint8_t ctrl_rx[sizeof(struct camera_ctrl_msg) + 256];
     size_t  ctrl_rx_got;
 
-    atomic_bool recording[MAX_CAMERAS];   /* in camera cam's recording list */
+    atomic_bool recording[MAX_CAMERAS];   /* atomic: written under clients_lock, read in NDK cb */
     bool standalone;               /* accepted directly on wayshim-camera.sock */
     uint32_t pending_slot_seq[MAX_CAMERAS][CAMERA_SLOTS]; /* guarded by slot_lock[cam] */
 
@@ -89,7 +89,7 @@ struct camera_hw {
     int             in_flight_callbacks;
     atomic_bool     destroying;
 
-    pthread_mutex_t clients_lock;  /* guards the array + every client's busy/recording */
+    pthread_mutex_t clients_lock;  /* guards the array, rec_count, and client busy */
     pthread_cond_t  clients_cond;  /* signalled when a client's busy drops */
     struct camera_client **clients;
     size_t clients_cap;
@@ -114,6 +114,7 @@ extern char s_cam_socket_path[256];
 void cam_start_recording(int id, int w, int h);
 void cam_pause_recording(int id);
 void cam_stop_recording(int id);
+void cam_wait_callbacks_idle(void);
 int  cam_shm_create(int cam);
 void cam_shm_destroy(int cam);
 int  discover_cameras(void);
@@ -121,7 +122,8 @@ int  discover_cameras(void);
 /* camera_transport.c */
 struct camera_client **cam_snapshot_clients(int *out_n);
 void cam_release_snapshot(struct camera_client **arr, int n);
-bool cam_frame_ready(struct camera_client *c, int cam, int slot, int w, int h, int fmt);
+bool cam_frame_ready(struct camera_client *c, int cam, int slot,
+                     int w, int h, int fmt, uint32_t seq);
 void on_cam_listen_event(int fd, uint32_t mask, void *userdata);
 void cam_stop_epoll_thread(void);
 void cam_start_epoll_thread_if_needed(void);

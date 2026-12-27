@@ -310,27 +310,17 @@ static void on_clip_listen_event(int fd, uint32_t mask, void *userdata)
     }
 
     disconnect_client(b);
-    pthread_mutex_lock(&b->tx_lock);
-    b->client_fd = cfd;
-    b->client_mask = WC_EVENT_READABLE;
-    pthread_mutex_unlock(&b->tx_lock);
     wc_fd_watch_t *w = wc_watch_fd(b->core, cfd, WC_EVENT_READABLE,
                                    on_clip_client_event, b);
     if (!w) {
-        disconnect_client(b);
+        close(cfd);
         return;
     }
     pthread_mutex_lock(&b->tx_lock);
-    bool accept_ok = b->running && b->client_fd == cfd;
-    if (accept_ok) {
-        b->client_watch = w;
-    }
+    b->client_fd = cfd;
+    b->client_mask = WC_EVENT_READABLE;
+    b->client_watch = w;
     pthread_mutex_unlock(&b->tx_lock);
-    if (!accept_ok) {
-        wc_unwatch_fd(b->core, w);
-        disconnect_client(b);
-        return;
-    }
     LOGI("clipboard bridge client connected (fd=%d)", cfd);
     if (b->on_connected)
         b->on_connected(b->userdata);

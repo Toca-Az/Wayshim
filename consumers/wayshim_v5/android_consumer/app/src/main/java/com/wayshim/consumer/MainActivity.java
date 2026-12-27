@@ -1015,17 +1015,6 @@ public class MainActivity extends Activity
         return keyDispatcher.onKeyUp(keyCode, event);
     }
 
-    /** Effective button bitmask, correcting PRESS/RELEASE actions against getButtonState. */
-    static int effectiveButtonState(MotionEvent event) {
-        int buttonState = event.getButtonState();
-        int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_BUTTON_PRESS)
-            buttonState |= event.getActionButton();
-        else if (action == MotionEvent.ACTION_BUTTON_RELEASE)
-            buttonState &= ~event.getActionButton();
-        return buttonState;
-    }
-
     public void releaseForwardedKeys() {
         releaseAllForwardedKeys();
     }

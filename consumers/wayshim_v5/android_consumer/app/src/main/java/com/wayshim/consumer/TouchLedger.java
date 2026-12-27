@@ -21,31 +21,57 @@ final class TouchLedger {
         }
     }
 
+    static final class BatchBuffer {
+        private int[] actions;
+        private float[] xs;
+        private float[] ys;
+        private int[] ids;
+        private int count = 0;
+
+        BatchBuffer(int initialCapacity) {
+            this.actions = new int[initialCapacity];
+            this.xs = new float[initialCapacity];
+            this.ys = new float[initialCapacity];
+            this.ids = new int[initialCapacity];
+        }
+
+        void enqueue(int action, int id, float x, float y) {
+            if (count == actions.length) {
+                int newCap = actions.length * 2;
+                actions = Arrays.copyOf(actions, newCap);
+                xs = Arrays.copyOf(xs, newCap);
+                ys = Arrays.copyOf(ys, newCap);
+                ids = Arrays.copyOf(ids, newCap);
+            }
+            int i = count++;
+            actions[i] = action;
+            xs[i] = x;
+            ys[i] = y;
+            ids[i] = id;
+        }
+
+        void flush(Sender sender) {
+            if (count == 0) {
+                return;
+            }
+            int n = count;
+            count = 0;
+            if (sender != null) {
+                sender.touchBatch(actions, xs, ys, ids, n, true);
+            }
+        }
+    }
+
     private final Sender sender;
     private final Map<Integer, float[]> held = new LinkedHashMap<>();
-    private int[] batchActions = new int[16];
-    private float[] batchXs = new float[16];
-    private float[] batchYs = new float[16];
-    private int[] batchIds = new int[16];
-    private int batchCount = 0;
+    private final BatchBuffer batch = new BatchBuffer(16);
 
     TouchLedger(Sender sender) {
         this.sender = sender;
     }
 
     private void enqueue(int action, int id, float x, float y) {
-        if (batchCount == batchActions.length) {
-            int newCap = batchActions.length * 2;
-            batchActions = Arrays.copyOf(batchActions, newCap);
-            batchXs = Arrays.copyOf(batchXs, newCap);
-            batchYs = Arrays.copyOf(batchYs, newCap);
-            batchIds = Arrays.copyOf(batchIds, newCap);
-        }
-        int i = batchCount++;
-        batchActions[i] = action;
-        batchXs[i] = x;
-        batchYs[i] = y;
-        batchIds[i] = id;
+        batch.enqueue(action, id, x, y);
     }
 
     void send(int action, int id, float x, float y) {
@@ -72,12 +98,7 @@ final class TouchLedger {
     }
 
     void frame() {
-        if (batchCount == 0) {
-            return;
-        }
-        int count = batchCount;
-        batchCount = 0;
-        sender.touchBatch(batchActions, batchXs, batchYs, batchIds, count, true);
+        batch.flush(sender);
     }
 
     void releaseAll() {

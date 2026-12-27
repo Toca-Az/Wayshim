@@ -130,13 +130,4 @@ final class ImmersiveInputController {
     private SharedPreferences prefs() {
         return AppSettingsStore.prefs(ctx);
     }
-
-    private void toast(int stringRes) {
-        EditorialUi.showToast(ctx, stringRes);
-    }
-
-    /** For messages that need a formatted argument, such as the bound key's name. */
-    private void toast(String message) {
-        EditorialUi.showToast(ctx, message);
-    }
 }

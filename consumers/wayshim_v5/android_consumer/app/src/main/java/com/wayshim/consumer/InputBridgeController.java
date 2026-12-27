@@ -259,7 +259,7 @@ final class InputBridgeController {
     }
 
     void updateMouseButtonStateFromEvent(MotionEvent event) {
-        updateMouseButtonState(MainActivity.effectiveButtonState(event));
+        updateMouseButtonState(MotionEventFilter.effectiveButtonState(event));
     }
 
     void updateTouchpadButtonStateFromEvent(MotionEvent event) {
@@ -433,11 +433,7 @@ final class InputBridgeController {
 
     private final class TouchpadOutput implements Touchpad.Output {
         private final boolean emitMotion;
-        private int[] tpActions = new int[8];
-        private float[] tpXs = new float[8];
-        private float[] tpYs = new float[8];
-        private int[] tpIds = new int[8];
-        private int tpCount = 0;
+        private final TouchLedger.BatchBuffer batch = new TouchLedger.BatchBuffer(8);
 
         TouchpadOutput(boolean emitMotion) {
             this.emitMotion = emitMotion;
@@ -459,30 +455,21 @@ final class InputBridgeController {
 
         @Override public void onTouch(int action, int pointerId, float x, float y) {
             float[] coords = convertToNativeCoords(x, y);
-            if (tpCount == tpActions.length) {
-                int newCap = tpActions.length * 2;
-                tpActions = Arrays.copyOf(tpActions, newCap);
-                tpXs = Arrays.copyOf(tpXs, newCap);
-                tpYs = Arrays.copyOf(tpYs, newCap);
-                tpIds = Arrays.copyOf(tpIds, newCap);
-            }
-            int i = tpCount++;
-            tpActions[i] = action;
-            tpXs[i] = coords[0];
-            tpYs[i] = coords[1];
-            tpIds[i] = pointerId;
+            batch.enqueue(action, pointerId, coords[0], coords[1]);
         }
 
         @Override public void onTouchFrame() {
-            if (tpCount == 0) {
-                return;
-            }
-            int count = tpCount;
-            tpCount = 0;
-            Native n = host.getNative();
-            if (n != null) {
-                n.sendTouchBatch(tpActions, tpXs, tpYs, tpIds, count, true);
-            }
+            final Native n = host.getNative();
+            batch.flush(n == null ? null : new TouchLedger.Sender() {
+                @Override public void touch(int action, int id, float x, float y) {
+                    n.sendTouch(action, x, y, id);
+                }
+                @Override public void frame() { n.sendTouchFrame(); }
+                @Override public void touchBatch(int[] actions, float[] xs, float[] ys,
+                                                 int[] ids, int count, boolean withFrame) {
+                    n.sendTouchBatch(actions, xs, ys, ids, count, withFrame);
+                }
+            });
         }
 
         @Override public float cursorX() { return host.getPointerController().getPointerX(); }

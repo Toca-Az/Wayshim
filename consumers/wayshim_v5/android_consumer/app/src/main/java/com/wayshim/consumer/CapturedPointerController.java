@@ -386,7 +386,7 @@ final class CapturedPointerController {
                 && hasCapturedTouchpadScrollAxes(event);
         boolean scrollEvent = action == MotionEvent.ACTION_SCROLL || explicitScroll;
 
-        boolean leftOrRightHeld = (MainActivity.effectiveButtonState(event)
+        boolean leftOrRightHeld = (MotionEventFilter.effectiveButtonState(event)
                 & (MotionEvent.BUTTON_PRIMARY | MotionEvent.BUTTON_SECONDARY)) != 0;
         if (!leftOrRightHeld) {
             buttonDragLastX.clear();

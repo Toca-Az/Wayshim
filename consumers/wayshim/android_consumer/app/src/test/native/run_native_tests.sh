@@ -17,7 +17,7 @@ static inline int __android_log_print(int priority, const char *tag, const char 
 }
 HEADER
 
-jni_dir="$repo_dir/consumers/wayshim_v5/android_consumer/app/src/main/jni"
+jni_dir="$repo_dir/consumers/wayshim/android_consumer/app/src/main/jni"
 wc_inc="$repo_dir/wayland_core/include"
 cflags="-std=c11 -O1 -g -Wall -Wextra -Werror $SANITIZE_FLAGS"
 

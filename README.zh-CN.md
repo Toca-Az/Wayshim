@@ -82,7 +82,7 @@ flowchart TD
 
 * **原生 JNI 宿主单测（ASan + UBSan）**：
   ```bash
-  bash consumers/wayshim_v5/android_consumer/app/src/test/native/run_native_tests.sh
+  bash consumers/wayshim/android_consumer/app/src/test/native/run_native_tests.sh
   ```
 
 * **编译 Android 端 `libwayland_core.so`**：
@@ -92,7 +92,7 @@ flowchart TD
 
 * **运行 Java 单元测试并打包 APK**：
   ```bash
-  cd consumers/wayshim_v5/android_consumer
+  cd consumers/wayshim/android_consumer
   ./gradlew testPlainDebugUnitTest assemblePlainDebug
   ```
 

@@ -82,7 +82,7 @@ flowchart TD
 
 * **Native JNI Host Tests (ASan + UBSan)**:
   ```bash
-  bash consumers/wayshim_v5/android_consumer/app/src/test/native/run_native_tests.sh
+  bash consumers/wayshim/android_consumer/app/src/test/native/run_native_tests.sh
   ```
 
 * **Build Android `libwayland_core.so`**:
@@ -92,7 +92,7 @@ flowchart TD
 
 * **Run JVM Unit Tests & Build APK**:
   ```bash
-  cd consumers/wayshim_v5/android_consumer
+  cd consumers/wayshim/android_consumer
   ./gradlew testPlainDebugUnitTest assemblePlainDebug
   ```
 

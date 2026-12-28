@@ -1,6 +1,6 @@
-# Java Module Map (`com.wayshim.consumer`)
+# Android Module Map (`com.wayshim.consumer`)
 
-Total active Java files: **79** (after retiring the legacy Java evdev / `InputGrab` path in Phase 2-C).
+Total active Kotlin files: **79** (migrated 1:1 from Java; 0 `.java` files remain, after retiring the legacy evdev / `InputGrab` path in Phase 2-C).
 
 ## 1. Application & Lifecycle (6 files)
 - `MainActivity`: Thin Activity coordinator (`SurfaceHolder.Callback`, `Native.ActivityCallbacks`), unified `stopImmersiveAndReleaseInput()` & `syncOplusRefreshRatePolicy()`.

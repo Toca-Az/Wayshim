@@ -90,7 +90,7 @@ flowchart TD
   bash scripts/build_wayland_android.sh
   ```
 
-* **运行 Java 单元测试并打包 APK**：
+* **运行 Android 单元测试并打包 APK**：
   ```bash
   cd consumers/wayshim/android_consumer
   ./gradlew testPlainDebugUnitTest assemblePlainDebug

@@ -132,18 +132,6 @@ public final class DisplaySessionController {
         this.socketOverride = socketOverride;
     }
 
-    public int getCustomScreenWidth() {
-        return customScreenWidth;
-    }
-
-    public int getCustomScreenHeight() {
-        return customScreenHeight;
-    }
-
-    public boolean isAutoStretch() {
-        return autoStretch;
-    }
-
     public int getConnectedWidth() {
         return connectedW;
     }

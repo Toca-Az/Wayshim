@@ -270,8 +270,8 @@ final class InputBridgeController {
     }
 
     float touchpadScrollScale() {
-        boolean stretch = sessionController == null || sessionController.isAutoStretch();
-        int customH = sessionController != null ? sessionController.getCustomScreenHeight() : 0;
+        boolean stretch = viewport.isAutoStretch();
+        int customH = viewport.getCustomHeight();
         int vh = viewport.getViewHeight();
         float scale = viewport.getSurfaceScale();
         float nativeScale = stretch

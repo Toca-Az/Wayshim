@@ -7,7 +7,6 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Binder;
 import android.os.Build;
@@ -74,29 +73,16 @@ public final class DisplaySessionService extends Service {
     private final java.util.concurrent.atomic.AtomicLong nextConnectSeq =
             new java.util.concurrent.atomic.AtomicLong(0);
     private boolean foregroundStarted = false;
-    private AppSettingsStore settingsStore;
     private final HostRecoveryPolicy hostRecoveryPolicy = new HostRecoveryPolicy();
     private volatile boolean hostRecoveryPending = false;
     private volatile boolean hostWarmingUp = false;
     private Runnable pendingHostRecovery;
     private final WayshimHostClient.HostDeathListener hostDeathListener =
             () -> mainHandler.post(this::recoverFromHostDeath);
-    private final SharedPreferences.OnSharedPreferenceChangeListener prefListener =
-            (sharedPreferences, key) -> {
-                if (!AppSettingsStore.KEY_USE_ROOT.equals(key) || settingsStore == null) {
-                    return;
-                }
-                hostRecoveryPolicy.reset();
-                WayshimHostClient.resetRetryCooldown();
-                Native.initHostContext(getApplicationContext());
-                Log.i(TAG, "Refreshed RootHost context");
-            };
 
     @Override
     public void onCreate() {
         super.onCreate();
-        settingsStore = new AppSettingsStore(this);
-        settingsStore.registerListener(prefListener);
         WayshimHostClient.setHostDeathListener(hostDeathListener);
         if (!WayshimHostClient.isHostAlive() && !WayshimHostClient.isInCooldown()) {
             hostWarmingUp = true;
@@ -213,9 +199,6 @@ public final class DisplaySessionService extends Service {
     @Override
     public void onDestroy() {
         cancelPendingHostRecovery();
-        if (settingsStore != null) {
-            settingsStore.unregisterListener(prefListener);
-        }
         WayshimHostClient.clearHostDeathListener(hostDeathListener);
         stopContainersObserver();
         List<SessionEntry> snapshot;
@@ -412,7 +395,7 @@ public final class DisplaySessionService extends Service {
     }
 
     private void configureForHeadlessStart(SessionEntry entry) {
-        AppSettingsStore store = settingsStore != null ? settingsStore : new AppSettingsStore(this);
+        AppSettingsStore store = AppSettingsStore.from(this);
         applySessionConfig(this, store, entry.nativeHandle, entry.socketPath);
         entry.nativeHandle.setMicEnabled(store.isMicEnabled());
         entry.nativeHandle.setAudioLatency(store.getSpeakerLatencyMs(), store.getMicLatencyMs());

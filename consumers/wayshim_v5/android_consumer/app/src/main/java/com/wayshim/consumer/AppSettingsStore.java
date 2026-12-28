@@ -29,7 +29,6 @@ public final class AppSettingsStore {
     // Session & Performance
     public static final String KEY_TOPAPP_SCHEDULING = "topapp_scheduling";
     public static final String KEY_TOPAPP_STOPS = "topapp_stops";
-    public static final String KEY_USE_ROOT = "use_root";
     public static final String KEY_SOCKET_PATH = "socket_path";
     public static final String KEY_KEEPALIVE_GUIDE_SHOWN = "keepalive_guide_shown";
 
@@ -209,10 +208,6 @@ public final class AppSettingsStore {
     public String getTopAppStops() {
         String s = prefs.getString(KEY_TOPAPP_STOPS, "");
         return s != null ? s.trim() : "";
-    }
-
-    public boolean isUseRoot() {
-        return prefs.getBoolean(KEY_USE_ROOT, true);
     }
 
     public boolean isKeepaliveGuideShown() {

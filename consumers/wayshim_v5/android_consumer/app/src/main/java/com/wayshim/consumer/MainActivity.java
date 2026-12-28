@@ -25,7 +25,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 public class MainActivity extends Activity
-        implements SurfaceHolder.Callback, ImmersiveMode.Host, Native.ActivityCallbacks {
+        implements SurfaceHolder.Callback, Native.ActivityCallbacks {
     private static final String TAG = "Wayshim";
 
     private SurfaceView surfaceView;
@@ -44,7 +44,6 @@ public class MainActivity extends Activity
                 @Override public InputBridgeController getInputBridge() { return inputBridge; }
                 @Override public CapturedPointerController getPointerController() { return pointerController; }
                 @Override public KeyInputDispatcher getKeyDispatcher() { return keyDispatcher; }
-                @Override public GrabbedTouchRouter getGrabbedTouchRouter() { return grabbedTouchRouter; }
                 @Override public DisplayViewport getViewport() { return viewport; }
                 @Override public void relayout() { MainActivity.this.relayout(); }
                 @Override public boolean onActivityTouchEvent(MotionEvent event) {
@@ -53,7 +52,7 @@ public class MainActivity extends Activity
                 @Override public boolean onActivityGenericMotionEvent(MotionEvent event) {
                     return MainActivity.this.onGenericMotionEvent(event);
                 }
-                @Override public void stopNativePipeline() { MainActivity.this.stopNativePipeline(); }
+                @Override public void stopDisplaySession() { MainActivity.this.stopDisplaySession(); }
             });
     static final String EXTRA_SOCKET_PATH = "socket_path";
     static final String EXTRA_WINDOW_NAME = "window_name";
@@ -79,17 +78,14 @@ public class MainActivity extends Activity
     private FrameLayout mRoot;    // content root, host of the HUD overlay
     private CapturedPointerController pointerController;
     private InputBridgeController inputBridge;
-    private GrabbedTouchRouter grabbedTouchRouter;
     private KeyInputDispatcher keyDispatcher;
 
-    // Immersive mode: a root helper grabs the physical input devices so nothing
-    // reaches Android at all, and their events are replayed onto the desktop
-    // through the same paths as the on-screen ones. Off unless the user both
-    // enables it in Settings and presses the key they bound to it.
+    // Immersive mode: Root Native Input Pipeline is the sole Path A implementation.
     private ImmersiveInputController immersive;
+    private HudTouchEventAssembler hudTouchAssembler;
+    private long hudLayoutVersion = 1L;
     private boolean immersiveActive = false;
     private boolean mResumed = false;
-    private boolean touchscreenGrabbed;
     // Cached display rotation. A grabbed touchscreen reports in the panel's own
     // fixed frame, so the rotation has to be undone before its coordinates mean
     // anything on screen; reading it per contact would be wasteful.
@@ -145,7 +141,13 @@ public class MainActivity extends Activity
             lifecycleHandler.removeCallbacks(delayedFocusStop);
             scheduleAutomaticImmersiveEntry();
             Native n = getNative();
-            if (n != null) n.setFocused(true);
+            if (n != null) {
+                n.setFocused(true);
+                if (immersive != null && immersive.isNativePipelineActive()) {
+                    n.setInputTarget(true);
+                    syncNativeHudAndViewport();
+                }
+            }
             // Automatic immersive entry can happen from onResume() before the
             // window has received its first focus callback. Sync the policy
             // lease (and preferred display mode) whenever focus/resumed state settles.
@@ -163,8 +165,15 @@ public class MainActivity extends Activity
         }
         if (!hasFocus) {
             Native n = getNative();
-            if (n != null) n.setFocused(false);
-            grabbedTouchRouter.cancelOverlayTouches();
+            if (n != null) {
+                if (immersive != null && immersive.isNativePipelineActive()) {
+                    n.setInputTarget(false);
+                }
+                n.setFocused(false);
+            }
+            if (hudTouchAssembler != null) {
+                hudTouchAssembler.cancelAllLocal();
+            }
             inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
             inputBridge.releaseAllMouseButtons();
         }
@@ -200,18 +209,22 @@ public class MainActivity extends Activity
 
     private void detachNativeSurface() {
         inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
-        grabbedTouchRouter.cancelOverlayTouches();
+        if (hudTouchAssembler != null) {
+            hudTouchAssembler.cancelAllLocal();
+        }
         if (sessionController != null) {
             sessionController.detachNativeSurface();
         }
         inputBridge.tabletBridge.resetIdentitySession();
     }
 
-    private void stopNativePipeline() {
+    private void stopDisplaySession() {
         inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
-        grabbedTouchRouter.cancelOverlayTouches();
+        if (hudTouchAssembler != null) {
+            hudTouchAssembler.cancelAllLocal();
+        }
         if (sessionController != null) {
-            sessionController.stopNativePipeline();
+            sessionController.stopDisplaySession();
         }
         inputBridge.tabletBridge.resetIdentitySession();
     }
@@ -302,11 +315,33 @@ public class MainActivity extends Activity
             }
             @Override public void onTouchpadBoundsUpdate() { inputBridge.updateTouchpadBounds(null); }
             @Override public void onWindowRegistrationNeeded() { registerWindow(); }
+            @Override public void onNativeSessionStarted(Native n) {
+                if (immersive != null) {
+                    immersive.syncNativePipelineHandle(n);
+                    if (immersive.isNativePipelineActive() && n != null) {
+                        n.setPipelineTarget(pipelineCallbacks);
+                        if (hasWindowFocus()) {
+                            n.setInputTarget(true);
+                            syncNativeHudAndViewport();
+                            syncNativeInputPrefs();
+                        }
+                    } else if (n != null) {
+                        scheduleAutomaticImmersiveEntry();
+                    }
+                }
+            }
+            @Override public void onNativeSessionStopped(Native n) {
+                if (n != null && immersive != null && immersive.isNativePipelineActive()) {
+                    n.setInputTarget(false);
+                }
+                if (hudTouchAssembler != null) {
+                    hudTouchAssembler.cancelAllLocal();
+                }
+            }
         }, viewport, settingsStore, lifecycleHandler);
 
         pointerController = new CapturedPointerController(this, viewport, sessionController, lifecycleHandler);
         inputBridge = new InputBridgeController(viewport, sessionController, pointerController);
-        grabbedTouchRouter = new GrabbedTouchRouter(viewport, inputBridge, mOverlayHelper);
         keyDispatcher = new KeyInputDispatcher(
                 this, viewport, sessionController, inputBridge, pointerController,
                 mOverlayHelper, lifecycleHandler);
@@ -363,7 +398,14 @@ public class MainActivity extends Activity
         updateDisplayRotation();
         // Never starts a session by itself: the user has to enable it in Settings
         // and press the key they bound to it.
-        immersive = new ImmersiveInputController(this);
+        immersive = new ImmersiveInputController(this, immersiveListener);
+        hudTouchAssembler = new HudTouchEventAssembler(viewport);
+        immersive.bindNativePipeline(pipelineCallbacks, () -> {
+            syncNativeHudAndViewport();
+            syncNativeInputPrefs();
+        });
+        immersive.syncNativePipelineHandle(getNative());
+        settingsStore.registerListener(nativePrefsListener);
         pointerController.setImmersive(immersive);
         keyDispatcher.setImmersive(immersive);
 
@@ -414,9 +456,6 @@ public class MainActivity extends Activity
     protected void onResume() {
         super.onResume();
         mResumed = true;
-        // Cached while the screen is up: the immersive routing must never read
-        // shared preferences from an evdev frame.
-        grabbedTouchRouter.setImmersiveHudTouch(settingsStore.isImmersiveHudTouch());
 
         inputBridge.tabletBridge.registerDeviceListener(this, lifecycleHandler);
 
@@ -471,6 +510,7 @@ public class MainActivity extends Activity
         // ===== 重新读取触摸板设置 =====
         inputBridge.setTouchpadMode(settingsStore.isTouchpadMode());
         inputBridge.applyTouchpadPrefs(settingsStore.raw());
+        syncNativeInputPrefs();
         // A manual Back-key release lasts until the next click or lifecycle
         // transition. Returning from Settings starts a fresh capture session.
         pointerController.clearSuppressed();
@@ -539,6 +579,7 @@ public class MainActivity extends Activity
     @Override
     protected void onDestroy() {
         Log.i(TAG, "onDestroy: releasing native and immersive input");
+        if (settingsStore != null) settingsStore.unregisterListener(nativePrefsListener);
         if (sessionController != null) sessionController.cancelPendingReconnect();
         lifecycleHandler.removeCallbacks(delayedFocusStop);
         lifecycleHandler.removeCallbacks(delayedSurfaceStop);
@@ -652,159 +693,157 @@ public class MainActivity extends Activity
 
     private void refreshHudOverlay() {
         mOverlayHelper.refreshHudOverlay();
+        syncNativeHudAndViewport();
     }
 
     private void applyHudVisibility() {
         mOverlayHelper.applyHudVisibility();
+        syncNativeHudAndViewport();
     }
 
     private void relayout() {
         viewport.relayout();
+        syncNativeHudAndViewport();
     }
 
-    // ---- ImmersiveMode.Host ----
-    //
-    // Immersive mode replays grabbed devices through the paths the on-screen
-    // input already uses, so touchpad mode, the pointer sensitivity and the
-    // gesture tuning apply to it without any of it being reimplemented.
+    private final Native.PipelineCallbacks pipelineCallbacks = new Native.PipelineCallbacks() {
+        @Override
+        public void onHudTouch(int action, int pointerId, float x, float y,
+                               int timeMsec, long layoutVersion,
+                               int pointerSeq, long streamGeneration) {
+            lifecycleHandler.post(() -> {
+                if (hudTouchAssembler != null) {
+                    hudTouchAssembler.onHudTouch(
+                            action, pointerId, x, y, pointerSeq, streamGeneration);
+                }
+            });
+        }
 
-    @Override
-    public Context context() {
-        return this;
-    }
+        @Override
+        public void onHudCancelAll(long cancelGeneration) {
+            lifecycleHandler.post(() -> {
+                if (hudTouchAssembler != null) {
+                    hudTouchAssembler.onHudCancelAll(cancelGeneration);
+                }
+            });
+        }
 
-    @Override
-    public int outputWidth() {
-        return viewport.pointerViewWidth();
-    }
+        @Override
+        public void onLocalShortcut(int keycode) {
+            int action = LocalShortcuts.actionForEvdevCode(settingsStore.raw(), keycode);
+            if (action != LocalShortcuts.ACTION_NONE) {
+                keyDispatcher.onLocalShortcut(action);
+            }
+        }
+    };
 
-    @Override
-    public int outputHeight() {
-        return viewport.pointerViewHeight();
-    }
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener nativePrefsListener =
+            (prefs, key) -> {
+                if (key == null) {
+                    return;
+                }
+                if (AppSettingsStore.KEY_POINTER_ACCEL.equals(key)
+                        || AppSettingsStore.KEY_IMMERSIVE_ENABLED.equals(key)
+                        || AppSettingsStore.KEY_IMMERSIVE_KEYCODE.equals(key)
+                        || AppSettingsStore.KEY_IMMERSIVE_SCANCODE.equals(key)
+                        || LocalShortcuts.KEY_HUD_TOGGLE_KEYCODE.equals(key)
+                        || LocalShortcuts.KEY_HUD_TOGGLE_SCANCODE.equals(key)
+                        || LocalShortcuts.KEY_CLIP_UP_KEYCODE.equals(key)
+                        || LocalShortcuts.KEY_CLIP_UP_SCANCODE.equals(key)
+                        || LocalShortcuts.KEY_CLIP_DOWN_KEYCODE.equals(key)
+                        || LocalShortcuts.KEY_CLIP_DOWN_SCANCODE.equals(key)) {
+                    syncNativeInputPrefs();
+                } else if (AppSettingsStore.KEY_IMMERSIVE_HUD_TOUCH.equals(key)) {
+                    syncNativeHudAndViewport();
+                }
+            };
 
-    /** The panel's current rate, for the session's telemetry line. */
-    @Override
-    public float displayRefreshHz() {
-        Display d = getDisplay();
-        return d != null ? d.getRefreshRate() : 0f;
-    }
-
-    // Letterboxed output starts at the surface's centering offset, the same
-    // origin the virtual cursor is clamped to.
-    @Override
-    public float outputOriginX() {
-        return viewport.pointerOriginX();
-    }
-
-    @Override
-    public float outputOriginY() {
-        return viewport.pointerOriginY();
-    }
-
-    @Override
-    public int displayRotation() {
-        return displayRotation;
-    }
-
-    /**
-     * A frame from the grabbed touchscreen, already in view pixels. This is the
-     * non-mouse branch of {@link #onTouchEvent} verbatim, which is the point:
-     * with touchpad mode on the finger drives the cursor relatively, with it off
-     * the touch maps straight onto the desktop.
-     */
-    @Override
-    public void onGrabbedTouch(MotionEvent ev) {
-        if (getNative() == null)
+    private void syncNativeInputPrefs() {
+        if (immersive == null || !immersive.isNativePipelineActive()) {
             return;
-        grabbedTouchRouter.routeGrabbedTouch(ev);
-    }
-
-    @Override
-    public void onEvdevTabletSample(int helperDevice, EvdevTabletState.Sample sample,
-                                   float viewX, float viewY) {
-        inputBridge.tabletBridge.onEvdevTabletSample(helperDevice, sample, viewX, viewY);
-    }
-
-    @Override
-    public void cancelEvdevTabletDevice(int helperDevice, long timeMsec) {
-        inputBridge.tabletBridge.cancelEvdevTabletDevice(helperDevice, timeMsec);
-    }
-
-    @Override
-    public void cancelEvdevTabletTools(long timeMsec) {
-        inputBridge.tabletBridge.cancelEvdevTabletTools(timeMsec);
-    }
-
-    @Override
-    public void onTouchscreenGrabChanged(boolean grabbed) {
-        if (touchscreenGrabbed == grabbed)
+        }
+        Native n = getNative();
+        if (n == null) {
             return;
-        inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
-        // The Android contact ids and the helper's slots belong to different
-        // streams. End the old stream before accepting any of the new one.
-        releaseScreenTouches();
-        touchscreenGrabbed = grabbed;
+        }
+        android.content.SharedPreferences prefs = settingsStore.raw();
+        boolean emaEnabled = prefs.getBoolean(AppSettingsStore.KEY_POINTER_ACCEL, false);
+        float emaAlpha = 0.5f;
+        int[] shortcuts = LocalShortcuts.collectShortcutEvdevCodes(prefs);
+        n.updateInputPrefs(emaEnabled, emaAlpha, shortcuts);
     }
+
+    private void syncNativeHudAndViewport() {
+        if (immersive == null || !immersive.isNativePipelineActive()) {
+            return;
+        }
+        Native n = getNative();
+        if (n == null) {
+            return;
+        }
+        int rotDeg = 0;
+        switch (displayRotation) {
+            case Surface.ROTATION_90:  rotDeg = 90;  break;
+            case Surface.ROTATION_180: rotDeg = 180; break;
+            case Surface.ROTATION_270: rotDeg = 270; break;
+            default:                   rotDeg = 0;   break;
+        }
+        float physW = viewport.pointerViewWidth();
+        float physH = viewport.pointerViewHeight();
+        float vpX = viewport.pointerOriginX();
+        float vpY = viewport.pointerOriginY();
+        float vpW = physW;
+        float vpH = physH;
+        if (!viewport.isAutoStretch() && viewport.getCustomWidth() > 0 && viewport.getSurfaceScale() > 0f) {
+            vpW = viewport.getCustomWidth() * viewport.getSurfaceScale();
+            vpH = viewport.getCustomHeight() * viewport.getSurfaceScale();
+        }
+        float coreW = viewport.getCustomWidth() > 0 ? viewport.getCustomWidth() : physW;
+        float coreH = viewport.getCustomHeight() > 0 ? viewport.getCustomHeight() : physH;
+        float[] rects = settingsStore.isImmersiveHudTouch()
+                ? mOverlayHelper.exportHudRectsFlat()
+                : new float[0];
+        n.syncHudLayout(rotDeg, physW, physH, vpX, vpY, vpW, vpH,
+                coreW, coreH, viewport.isAutoStretch(), ++hudLayoutVersion, rects);
+    }
+
+    private final ImmersiveInputController.Listener immersiveListener =
+            new ImmersiveInputController.Listener() {
+                @Override
+                public void onImmersiveStateChanged(boolean active) {
+                    inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
+                    immersiveActive = active;
+                    if (active) {
+                        automaticImmersive.cancel();
+                        lifecycleHandler.removeCallbacks(automaticImmersiveEntry);
+                        pointerController.releasePointerCapture(false);
+                        syncOplusRefreshRatePolicy();
+                    } else {
+                        if (hudTouchAssembler != null) {
+                            hudTouchAssembler.cancelAllLocal();
+                        }
+                        syncOplusRefreshRatePolicy();
+                        if (mRoot != null) {
+                            mRoot.post(pointerController::syncPointerCapture);
+                        }
+                    }
+                }
+
+                @Override
+                public void onNativePipelineStartFailed(ImmersiveInputSource source) {
+                    Log.e(TAG, "Native input pipeline failed to start for source=" + source);
+                    android.widget.Toast.makeText(
+                            MainActivity.this,
+                            "Native input pipeline failed to start",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                }
+            };
 
     private void releaseScreenTouches() {
-        grabbedTouchRouter.cancelOverlayTouches();
-        inputBridge.releaseScreenTouches();
-    }
-
-    @Override
-    public Touchpad newGrabbedPad() {
-        Touchpad pad = inputBridge.newGrabbedPad(this, settingsStore != null ? settingsStore.raw()
-                : AppSettingsStore.prefs(this));
-        pad.setOutputSize(viewport.pointerViewWidth(), viewport.pointerViewHeight());
-        return pad;
-    }
-
-    @Override
-    public void movePointerRelative(float dx, float dy, float speedCountsPerSecond) {
-        if (dx == 0f && dy == 0f)
-            return;
-        float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
-        pointerController.movePointerRelative(dx, dy, speedCountsPerSecond, density);
-    }
-
-    @Override
-    public void sendKey(int action, int evdev) {
-        Native n = getNative();
-        if (n != null)
-            n.sendKey(action, evdev);
-    }
-
-    @Override
-    public void sendMouseButton(int button, boolean pressed) {
-        Native n = getNative();
-        if (n != null)
-            n.sendMouseButton(button, pressed);
-    }
-
-    @Override
-    public void sendMouseScroll(int axis, float value) {
-        Native n = getNative();
-        if (n != null)
-            n.sendMouseScroll(axis, value);
-    }
-
-    @Override
-    public void onImmersiveChanged(boolean active) {
-        inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
-        immersiveActive = active;
-        if (active) {
-            automaticImmersive.cancel();
-            lifecycleHandler.removeCallbacks(automaticImmersiveEntry);
-            grabbedTouchRouter.setImmersiveHudTouch(settingsStore.isImmersiveHudTouch());
-            pointerController.releasePointerCapture(false);
-            syncOplusRefreshRatePolicy();
-        } else {
-            syncOplusRefreshRatePolicy();
-            grabbedTouchRouter.cancelOverlayTouches();
-            if (mRoot != null)
-                mRoot.post(pointerController::syncPointerCapture);
+        if (hudTouchAssembler != null) {
+            hudTouchAssembler.cancelAllLocal();
         }
+        inputBridge.releaseScreenTouches();
     }
 
     private void stopImmersiveAndReleaseInput() {
@@ -831,7 +870,7 @@ public class MainActivity extends Activity
     // ================================================================
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        return inputBridge.handleTouchEventFromActivity(event, touchscreenGrabbed);
+        return inputBridge.handleTouchEventFromActivity(event);
     }
 
     @Override
@@ -840,11 +879,6 @@ public class MainActivity extends Activity
             return true;
         }
         return super.onGenericMotionEvent(event);
-    }
-
-    @Override
-    public void onLocalShortcut(int action) {
-        keyDispatcher.onLocalShortcut(action);
     }
 
     @Override

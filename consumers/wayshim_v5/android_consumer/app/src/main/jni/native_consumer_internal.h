@@ -6,6 +6,7 @@
 #include <android/surface_control.h>
 #include <jni.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -35,13 +36,19 @@
 #define STATE(h) ((struct consumer_state *)(uintptr_t)(h))
 
 struct consumer_state {
+    /* Reference count for consumer_state lifetime (1 = creator/session host).
+     * Destroyed and freed only when refcnt drops 1 -> 0. */
+    atomic_int refcnt;
+
     pthread_mutex_t lock;
-    /* Serialises wayland_core input submission across JNI threads. */
+    /* Serialises wayland_core input submission and surface_epoch barrier. */
     pthread_mutex_t input_lock;
 
     ANativeWindow *window;
     ASurfaceControl *surface_control;
     wc_core_t *wc_core;
+    bool window_attached;
+    uint64_t surface_epoch;
     char active_wc_socket[256];
     bool active_hdr_enabled;
     bool is_focused;
@@ -89,15 +96,38 @@ struct consumer_state {
     jobject activity_obj;
     jobject state_obj;
 
+    /* Monotonic process-unique identity for hook target validation (FIX-05). */
+    uint64_t instance_id;
+
     /* Per-instance standalone audio bridge (own AAudio streams & socket). */
     audio_bridge *audio;
     /* Per-instance standalone clipboard bridge (wayshim-clipboard.sock). */
     clipboard_bridge *clipboard;
 };
 
+/* Optional Stage 2B-1 surface-readiness/invalidation hooks (no-op until pipeline binds). */
+typedef struct wc_input_target_hooks {
+    void (*on_surface_ready)(struct consumer_state *s,
+                             uint64_t target_id,
+                             bool ready,
+                             uint64_t surface_epoch);
+    void (*on_invalidate_target)(struct consumer_state *s,
+                                 uint64_t target_id,
+                                 uint64_t surface_epoch);
+} wc_input_target_hooks_t;
+
 /* native_consumer.c */
 uint32_t wc_now_msec(void);
 void wc_post_input_locked(struct consumer_state *s, const wc_input_event_t *ev);
+bool wc_set_input_target_hooks(const wc_input_target_hooks_t *hooks);
+bool consumer_state_acquire(struct consumer_state *s);
+void consumer_state_release(struct consumer_state *s);
+void consumer_state_snapshot_epoch_locked(struct consumer_state *s,
+                                          bool *out_attached,
+                                          uint64_t *out_epoch);
+bool consumer_state_post_input_if_epoch(struct consumer_state *s,
+                                        uint64_t expected_epoch,
+                                        const wc_input_event_t *ev);
 
 /* native_callbacks.c */
 void wc_jni_init_vm(JNIEnv *env);

@@ -146,6 +146,12 @@ struct SeatManager::Impl {
 
     wl_resource* locked_pointer{nullptr};
     wl_resource* confined_pointer{nullptr};
+    bool locked_pointer_active{false};
+    bool confined_pointer_active{false};
+    bool locked_pointer_defunct{false};
+    bool confined_pointer_defunct{false};
+    uint32_t locked_pointer_lifetime{ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT};
+    uint32_t confined_pointer_lifetime{ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT};
 
     TrackedWlResource focused_surface{};
     bool window_focused{true};
@@ -158,6 +164,7 @@ struct SeatManager::Impl {
             return;
         }
         self->release_all_pressed_state();
+        self->deactivate_constraints();
         self->keyboard_entered = false;
         self->pointer_entered = false;
     }
@@ -233,12 +240,51 @@ struct SeatManager::Impl {
     }
 
     [[nodiscard]] bool is_constraint_active() const noexcept {
-        return locked_pointer != nullptr || confined_pointer != nullptr;
+        return locked_pointer_active || confined_pointer_active;
     }
 
     void notify_constraint_state(bool active) noexcept {
         if (on_pointer_constraint != nullptr) {
             on_pointer_constraint(callback_ctx, active);
+        }
+    }
+
+    void activate_constraints() noexcept {
+        if (focused_surface.res == nullptr || !window_focused || !pointer_entered) {
+            return;
+        }
+        const bool was_active = is_constraint_active();
+        if (locked_pointer != nullptr && !locked_pointer_active && !locked_pointer_defunct) {
+            locked_pointer_active = true;
+            zwp_locked_pointer_v1_send_locked(locked_pointer);
+        }
+        if (confined_pointer != nullptr && !confined_pointer_active && !confined_pointer_defunct) {
+            confined_pointer_active = true;
+            zwp_confined_pointer_v1_send_confined(confined_pointer);
+        }
+        if (!was_active && is_constraint_active()) {
+            notify_constraint_state(true);
+        }
+    }
+
+    void deactivate_constraints() noexcept {
+        const bool was_active = is_constraint_active();
+        if (locked_pointer != nullptr && locked_pointer_active) {
+            locked_pointer_active = false;
+            zwp_locked_pointer_v1_send_unlocked(locked_pointer);
+            if (locked_pointer_lifetime == ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT) {
+                locked_pointer_defunct = true;
+            }
+        }
+        if (confined_pointer != nullptr && confined_pointer_active) {
+            confined_pointer_active = false;
+            zwp_confined_pointer_v1_send_unconfined(confined_pointer);
+            if (confined_pointer_lifetime == ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT) {
+                confined_pointer_defunct = true;
+            }
+        }
+        if (was_active) {
+            notify_constraint_state(false);
         }
     }
 
@@ -294,9 +340,11 @@ struct SeatManager::Impl {
         for (wl_resource* ptr : pointers) {
             send_pointer_enter_to(ptr, focused_surface.res);
         }
+        activate_constraints();
     }
 
     void leave_all_focus() noexcept {
+        deactivate_constraints();
         if (focused_surface.res == nullptr) {
             keyboard_entered = false;
             pointer_entered = false;
@@ -524,7 +572,7 @@ struct SeatManager::Impl {
             }
         }
 
-        if (locked_pointer == nullptr) {
+        if (!locked_pointer_active) {
             if (is_abs) {
                 pointer_x = static_cast<double>(ev.u.motion.x) * inv;
                 pointer_y = static_cast<double>(ev.u.motion.y) * inv;
@@ -666,11 +714,24 @@ struct SeatManager::Impl {
         constexpr int32_t kLinuxBtnLeft = 0x110;
         switch (ev.type) {
             case WC_INPUT_TOUCH_DOWN: {
-                if (focused_surface.res == nullptr) {
+                if (focused_surface.res == nullptr || !window_focused) {
                     return;
                 }
-                if (std::find(active_touches.begin(), active_touches.end(), ev.u.touch.slot) ==
-                    active_touches.end()) {
+                auto existing = std::find(
+                    active_touches.begin(), active_touches.end(), ev.u.touch.slot);
+                if (existing != active_touches.end()) {
+                    if (ev.u.touch.slot == touch_fallback_slot) {
+                        touch_fallback_slot = -1;
+                        emit_pointer_button(ev.time_msec, kLinuxBtnLeft, 0);
+                    }
+                    if (!touches.empty()) {
+                        const uint32_t up_serial = next_serial();
+                        for (wl_resource* t : touches) {
+                            wl_touch_send_up(t, up_serial, ev.time_msec, ev.u.touch.slot);
+                            wl_touch_send_frame(t);
+                        }
+                    }
+                } else {
                     active_touches.push_back(ev.u.touch.slot);
                 }
                 if (touches.empty()) {
@@ -691,6 +752,10 @@ struct SeatManager::Impl {
                 break;
             }
             case WC_INPUT_TOUCH_MOTION: {
+                if (std::find(active_touches.begin(), active_touches.end(), ev.u.touch.slot) ==
+                    active_touches.end()) {
+                    return;
+                }
                 if (touches.empty()) {
                     if (ev.u.touch.slot == touch_fallback_slot) {
                         emit_pointer_motion(ev.time_msec, ev.u.touch.x, ev.u.touch.y);
@@ -707,6 +772,9 @@ struct SeatManager::Impl {
             }
             case WC_INPUT_TOUCH_UP: {
                 auto it = std::remove(active_touches.begin(), active_touches.end(), ev.u.touch.slot);
+                if (it == active_touches.end()) {
+                    return;
+                }
                 active_touches.erase(it, active_touches.end());
                 if (ev.u.touch.slot == touch_fallback_slot) {
                     touch_fallback_slot = -1;
@@ -776,8 +844,11 @@ struct SeatManager::Impl {
     static void on_locked_pointer_destroy(wl_resource* resource) noexcept {
         auto* self = static_cast<Impl*>(wl_resource_get_user_data(resource));
         if (self != nullptr && self->locked_pointer == resource) {
+            const bool was_active = self->is_constraint_active();
             self->locked_pointer = nullptr;
-            if (!self->is_constraint_active()) {
+            self->locked_pointer_active = false;
+            self->locked_pointer_defunct = false;
+            if (was_active && !self->is_constraint_active()) {
                 self->notify_constraint_state(false);
             }
         }
@@ -786,8 +857,11 @@ struct SeatManager::Impl {
     static void on_confined_pointer_destroy(wl_resource* resource) noexcept {
         auto* self = static_cast<Impl*>(wl_resource_get_user_data(resource));
         if (self != nullptr && self->confined_pointer == resource) {
+            const bool was_active = self->is_constraint_active();
             self->confined_pointer = nullptr;
-            if (!self->is_constraint_active()) {
+            self->confined_pointer_active = false;
+            self->confined_pointer_defunct = false;
+            if (was_active && !self->is_constraint_active()) {
                 self->notify_constraint_state(false);
             }
         }
@@ -948,7 +1022,7 @@ struct SeatManager::Impl {
                                          wl_resource* /*surface*/,
                                          wl_resource* /*pointer*/,
                                          wl_resource* /*region*/,
-                                         uint32_t /*lifetime*/) noexcept {
+                                         uint32_t lifetime) noexcept {
         auto* self = static_cast<Impl*>(wl_resource_get_user_data(resource));
         wl_resource* lp = wl_resource_create(
             client, &zwp_locked_pointer_v1_interface,
@@ -960,11 +1034,13 @@ struct SeatManager::Impl {
         wl_resource_set_implementation(
             lp, &kLockedPointerInterface, self, on_locked_pointer_destroy);
         if (self != nullptr) {
-            const bool was_active = self->is_constraint_active();
             self->locked_pointer = lp;
-            zwp_locked_pointer_v1_send_locked(lp);
-            if (!was_active) {
-                self->notify_constraint_state(true);
+            self->locked_pointer_active = false;
+            self->locked_pointer_defunct = false;
+            self->locked_pointer_lifetime = lifetime;
+            if (self->window_focused && self->focused_surface.res != nullptr) {
+                self->ensure_pointer_focus();
+                self->activate_constraints();
             }
         }
     }
@@ -975,7 +1051,7 @@ struct SeatManager::Impl {
                                             wl_resource* /*surface*/,
                                             wl_resource* /*pointer*/,
                                             wl_resource* /*region*/,
-                                            uint32_t /*lifetime*/) noexcept {
+                                            uint32_t lifetime) noexcept {
         auto* self = static_cast<Impl*>(wl_resource_get_user_data(resource));
         wl_resource* cp = wl_resource_create(
             client, &zwp_confined_pointer_v1_interface,
@@ -987,11 +1063,13 @@ struct SeatManager::Impl {
         wl_resource_set_implementation(
             cp, &kConfinedPointerInterface, self, on_confined_pointer_destroy);
         if (self != nullptr) {
-            const bool was_active = self->is_constraint_active();
             self->confined_pointer = cp;
-            zwp_confined_pointer_v1_send_confined(cp);
-            if (!was_active) {
-                self->notify_constraint_state(true);
+            self->confined_pointer_active = false;
+            self->confined_pointer_defunct = false;
+            self->confined_pointer_lifetime = lifetime;
+            if (self->window_focused && self->focused_surface.res != nullptr) {
+                self->ensure_pointer_focus();
+                self->activate_constraints();
             }
         }
     }
@@ -1240,6 +1318,10 @@ void SeatManager::on_client_disconnected() noexcept {
         wl_resource_set_user_data(impl_->confined_pointer, nullptr);
         impl_->confined_pointer = nullptr;
     }
+    impl_->locked_pointer_active = false;
+    impl_->confined_pointer_active = false;
+    impl_->locked_pointer_defunct = false;
+    impl_->confined_pointer_defunct = false;
     impl_->focused_surface.reset();
     impl_->keyboard_entered = false;
     impl_->pointer_entered = false;

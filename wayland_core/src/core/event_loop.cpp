@@ -390,11 +390,6 @@ void process_commands(wc_core* core) noexcept {
                 handle_adopt_client_fd(core, cmd.client_fd);
                 break;
             }
-            case wc::CoreCommandType::kResetInput: {
-                core->seat_mgr.reset_input_state();
-                core->tablet_mgr.reset_input_state();
-                break;
-            }
             case wc::CoreCommandType::kDisconnectClient: {
                 if (core->active_client != nullptr) {
                     wl_client_destroy(core->active_client);
@@ -443,9 +438,15 @@ void process_inputs(wc_core* core) noexcept {
              * without routing tablet events to the desktop pointer; always mirror
              * hover/tip/buttons through wl_pointer so stylus works reliably. */
             core->seat_mgr.handle_input(*ev);
+        } else if (ev->type == WC_INPUT_RESET) {
+            core->seat_mgr.reset_input_state();
+            core->tablet_mgr.reset_input_state();
         } else {
             core->seat_mgr.handle_input(*ev);
             if (ev->type == WC_INPUT_FOCUS) {
+                if (ev->u.focus.focused == 0) {
+                    core->tablet_mgr.reset_input_state();
+                }
                 core->text_input_mgr.set_window_focus(ev->u.focus.focused != 0);
             }
         }
@@ -656,7 +657,6 @@ void cancel_command(wc_core* core, wc::CoreCommand& cmd) noexcept {
         case wc::CoreCommandType::kResizeOutput:
         case wc::CoreCommandType::kSetOutputViewport:
         case wc::CoreCommandType::kSetOutputScale:
-        case wc::CoreCommandType::kResetInput:
         case wc::CoreCommandType::kDisconnectClient:
         case wc::CoreCommandType::kStop:
             break;
@@ -1361,9 +1361,9 @@ WC_EXPORT wc_status_t wc_reset_input_state(wc_core_t* core) {
     if (core == nullptr) {
         return WC_ERR_INVALID_ARG;
     }
-    wc::CoreCommand cmd{};
-    cmd.type = wc::CoreCommandType::kResetInput;
-    return push_command(core, cmd);
+    wc_input_event_t ev{};
+    ev.type = WC_INPUT_RESET;
+    return wc_post_input(core, &ev);
 }
 
 WC_EXPORT wc_status_t wc_disconnect_client(wc_core_t* core) {

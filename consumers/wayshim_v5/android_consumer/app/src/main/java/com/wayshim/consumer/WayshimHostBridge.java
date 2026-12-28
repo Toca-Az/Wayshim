@@ -31,6 +31,10 @@ final class WayshimHostBridge {
     static final int CB_CLIP_LISTENING = IBinder.FIRST_CALL_TRANSACTION + 5;
     static final int CB_CLIP_UTF8 = IBinder.FIRST_CALL_TRANSACTION + 6;
     static final int CB_CLIP_UTF8_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7;
+    static final int CB_HUD_TOUCH = IBinder.FIRST_CALL_TRANSACTION + 8;
+    static final int CB_HUD_TOUCH_CANCEL = IBinder.FIRST_CALL_TRANSACTION + 9;
+    static final int CB_LOCAL_SHORTCUT = IBinder.FIRST_CALL_TRANSACTION + 10;
+    static final int CB_NATIVE_INPUT_STATE = IBinder.FIRST_CALL_TRANSACTION + 11;
 
     // Client (App) -> Host calls
     static final int TX_PING = IBinder.FIRST_CALL_TRANSACTION + 1;
@@ -62,6 +66,12 @@ final class WayshimHostBridge {
     static final int TX_SET_AUDIO_KEEPALIVE = IBinder.FIRST_CALL_TRANSACTION + 27;
     static final int TX_SEND_CLIPBOARD_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 28;
     static final int TX_SEND_TOUCH_BATCH = IBinder.FIRST_CALL_TRANSACTION + 29;
+    static final int TX_RESET_INPUT_STATE = IBinder.FIRST_CALL_TRANSACTION + 30;
+    static final int TX_SET_INPUT_TARGET = IBinder.FIRST_CALL_TRANSACTION + 31;
+    static final int TX_SYNC_HUD_LAYOUT = IBinder.FIRST_CALL_TRANSACTION + 32;
+    static final int TX_UPDATE_INPUT_PREFS = IBinder.FIRST_CALL_TRANSACTION + 33;
+    static final int TX_PIPELINE_START = IBinder.FIRST_CALL_TRANSACTION + 34;
+    static final int TX_PIPELINE_STOP = IBinder.FIRST_CALL_TRANSACTION + 35;
     static final int MAX_TOUCH_BATCH = 64;
 
     interface TouchBatchChunkConsumer {

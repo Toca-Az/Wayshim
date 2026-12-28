@@ -13,6 +13,7 @@ final class LocalShortcuts {
     static final int ACTION_TOGGLE_HUD = 1;
     static final int ACTION_CLIP_UP = 2;
     static final int ACTION_CLIP_DOWN = 3;
+    static final int ACTION_TOGGLE_IMMERSIVE = 4;
 
     static final int MOD_CTRL  = 1 << 0;
     static final int MOD_ALT   = 1 << 1;
@@ -92,6 +93,74 @@ final class LocalShortcuts {
 
     static int resolveMods(SharedPreferences prefs, String modsPref) {
         return prefs == null ? 0 : prefs.getInt(modsPref, 0);
+    }
+
+    static int resolveImmersiveToggleEvdevCode(SharedPreferences prefs) {
+        if (prefs == null)
+            return -1;
+        boolean enabled = prefs.getBoolean(AppSettingsStore.KEY_IMMERSIVE_ENABLED, false)
+                || ImmersiveInputSource.read(prefs).isLightweightDirect();
+        if (!enabled)
+            return -1;
+        int keycode = prefs.getInt(AppSettingsStore.KEY_IMMERSIVE_KEYCODE, -1);
+        int scan = prefs.getInt(AppSettingsStore.KEY_IMMERSIVE_SCANCODE, -1);
+        if (keycode > 0 && KeyResolver.shouldPreferMappedKey(keycode)) {
+            int mapped = KeyCodeMapper.getScanCode(keycode);
+            if (mapped > 0)
+                return mapped;
+        }
+        if (scan > 0)
+            return scan;
+        return keycode > 0 ? KeyCodeMapper.getScanCode(keycode) : -1;
+    }
+
+    static int[] collectShortcutEvdevCodes(SharedPreferences prefs) {
+        if (prefs == null) {
+            return new int[0];
+        }
+        int[] candidates = new int[] {
+                resolveImmersiveToggleEvdevCode(prefs),
+                resolveEvdevCode(prefs, KEY_HUD_TOGGLE_KEYCODE, KEY_HUD_TOGGLE_SCANCODE),
+                resolveEvdevCode(prefs, KEY_CLIP_UP_KEYCODE, KEY_CLIP_UP_SCANCODE),
+                resolveEvdevCode(prefs, KEY_CLIP_DOWN_KEYCODE, KEY_CLIP_DOWN_SCANCODE)
+        };
+        int[] unique = new int[candidates.length];
+        int count = 0;
+        for (int code : candidates) {
+            if (code <= 0) {
+                continue;
+            }
+            boolean dup = false;
+            for (int i = 0; i < count; i++) {
+                if (unique[i] == code) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                unique[count++] = code;
+            }
+        }
+        return java.util.Arrays.copyOf(unique, count);
+    }
+
+    static int actionForEvdevCode(SharedPreferences prefs, int evdevCode) {
+        if (prefs == null || evdevCode <= 0) {
+            return ACTION_NONE;
+        }
+        if (resolveImmersiveToggleEvdevCode(prefs) == evdevCode) {
+            return ACTION_TOGGLE_IMMERSIVE;
+        }
+        if (resolveEvdevCode(prefs, KEY_HUD_TOGGLE_KEYCODE, KEY_HUD_TOGGLE_SCANCODE) == evdevCode) {
+            return ACTION_TOGGLE_HUD;
+        }
+        if (resolveEvdevCode(prefs, KEY_CLIP_UP_KEYCODE, KEY_CLIP_UP_SCANCODE) == evdevCode) {
+            return ACTION_CLIP_UP;
+        }
+        if (resolveEvdevCode(prefs, KEY_CLIP_DOWN_KEYCODE, KEY_CLIP_DOWN_SCANCODE) == evdevCode) {
+            return ACTION_CLIP_DOWN;
+        }
+        return ACTION_NONE;
     }
 
     static int matchKeyEvent(SharedPreferences prefs, KeyEvent event, boolean fnHeld) {

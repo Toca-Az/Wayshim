@@ -10,20 +10,16 @@ import android.view.MotionEvent;
 import java.util.Arrays;
 
 /**
- * Translates Android stylus/eraser MotionEvents and root-grabbed evdev tablet
- * samples into {@link TabletInput} frames, and filters stylus pointers out of
- * multi-touch streams before they reach {@link Touchpad}.
+ * Translates Android stylus/eraser MotionEvents into {@link TabletInput} frames,
+ * and filters stylus pointers out of multi-touch streams before they reach
+ * {@link Touchpad}.
  */
 final class TabletBridge {
-    private static final int MAX_RAW_TABLET_DEVICES = 32;
-
     private final InputBridgeController controller;
     private final TabletInput tabletInput;
     private final InputManager.InputDeviceListener deviceListener;
     private InputManager inputManager;
     private boolean deviceListenerRegistered;
-    private final int[] rawTabletDeviceIds = new int[MAX_RAW_TABLET_DEVICES];
-    private int nextRawTabletDeviceId = 1;
 
     TabletBridge(InputBridgeController controller) {
         this.controller = controller;
@@ -72,50 +68,6 @@ final class TabletBridge {
 
     void resetIdentitySession() {
         tabletInput.resetSession();
-        Arrays.fill(rawTabletDeviceIds, 0);
-        nextRawTabletDeviceId = 1;
-    }
-
-    private int rawTabletDeviceId(int helperDevice) {
-        // Android InputDevice ids are nonnegative. Allocate a new high-bit id
-        // when the helper reuses a slot for a hotplugged physical device.
-        if (helperDevice < 0 || helperDevice >= rawTabletDeviceIds.length)
-            return 0x80000000 | (helperDevice & 0x7fffffff);
-        if (rawTabletDeviceIds[helperDevice] == 0) {
-            if (nextRawTabletDeviceId <= 0)
-                return 0;
-            rawTabletDeviceIds[helperDevice] = 0x80000000 | nextRawTabletDeviceId++;
-        }
-        return rawTabletDeviceIds[helperDevice];
-    }
-
-    void onEvdevTabletSample(int helperDevice, EvdevTabletState.Sample sample,
-                             float viewX, float viewY) {
-        if (controller.getNative() == null || sample == null)
-            return;
-        float[] nativeCoords = controller.convertToNativeCoords(viewX, viewY);
-        tabletInput.update(new TabletInput.Sample(rawTabletDeviceId(helperDevice),
-                sample.pointerId, sample.toolType, sample.capabilities,
-                nativeCoords[0], nativeCoords[1], sample.pressure,
-                sample.tiltX, sample.tiltY, sample.distance,
-                sample.proximity, sample.tipDown, sample.tipState, false,
-                sample.buttons, sample.timeMsec));
-    }
-
-    void cancelEvdevTabletDevice(int helperDevice, long timeMsec) {
-        if (helperDevice < 0 || helperDevice >= rawTabletDeviceIds.length)
-            return;
-        int deviceId = rawTabletDeviceIds[helperDevice];
-        if (deviceId != 0)
-            tabletInput.cancelDevice(deviceId, timeMsec);
-        rawTabletDeviceIds[helperDevice] = 0;
-    }
-
-    void cancelEvdevTabletTools(long timeMsec) {
-        for (int deviceId : rawTabletDeviceIds) {
-            if (deviceId != 0)
-                tabletInput.cancelDevice(deviceId, timeMsec);
-        }
     }
 
     static boolean isTabletTool(int toolType) {

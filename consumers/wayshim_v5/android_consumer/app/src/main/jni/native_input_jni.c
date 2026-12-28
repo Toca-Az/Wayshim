@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "native_consumer_internal.h"
+#include "input_pipeline_coord.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -69,7 +70,7 @@ Java_com_wayshim_consumer_Native_nativeSendMouseMotion(
         return;
 
     pthread_mutex_lock(&s->input_lock);
-    if (!s->wc_core) {
+    if (!s->wc_core || !s->window_attached) {
         pthread_mutex_unlock(&s->input_lock);
         return;
     }
@@ -272,4 +273,96 @@ Java_com_wayshim_consumer_Native_nativeSetAudioKeepalive(
     if (!s)
         return;
     audio_set_keepalive(s->audio, enabled == JNI_TRUE);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_wayshim_consumer_Native_nativePipelineStart(
+    JNIEnv *env, jclass clazz, jobject cbTarget,
+    jboolean grabTouch, jboolean grabPointer, jboolean grabKeyboard,
+    jboolean emaEnabled, jfloat emaAlpha)
+{
+    (void)clazz;
+    return ip_coord_start(env, cbTarget,
+                          grabTouch == JNI_TRUE,
+                          grabPointer == JNI_TRUE,
+                          grabKeyboard == JNI_TRUE,
+                          emaEnabled == JNI_TRUE,
+                          (float)emaAlpha) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_wayshim_consumer_Native_nativePipelineStop(
+    JNIEnv *env, jclass clazz)
+{
+    (void)env; (void)clazz;
+    ip_coord_stop();
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_wayshim_consumer_Native_nativePipelineSetTarget(
+    JNIEnv *env, jclass clazz, jlong handle, jlong sessionId)
+{
+    (void)env; (void)clazz;
+    return ip_coord_set_target(STATE(handle), (uint64_t)sessionId) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_wayshim_consumer_Native_nativePipelineUpdateViewport(
+    JNIEnv *env, jclass clazz,
+    jint rotation, jfloat physW, jfloat physH,
+    jfloat vpX, jfloat vpY, jfloat vpW, jfloat vpH,
+    jfloat coreW, jfloat coreH,
+    jboolean autoStretch, jlong layoutVersion,
+    jfloatArray hudRectsFlat)
+{
+    (void)clazz;
+    float stack_rects[64 * 4];
+    size_t rect_count = 0;
+    if (hudRectsFlat) {
+        jsize len = (*env)->GetArrayLength(env, hudRectsFlat);
+        if (len >= 4) {
+            rect_count = (size_t)(len / 4);
+            if (rect_count > 64)
+                rect_count = 64;
+            (*env)->GetFloatArrayRegion(env, hudRectsFlat, 0,
+                                        (jsize)(rect_count * 4), stack_rects);
+        }
+    }
+    ip_coord_update_viewport((int32_t)rotation,
+                             (float)physW, (float)physH,
+                             (float)vpX, (float)vpY,
+                             (float)vpW, (float)vpH,
+                             (float)coreW, (float)coreH,
+                             autoStretch == JNI_TRUE,
+                             (uint64_t)layoutVersion,
+                             rect_count > 0 ? stack_rects : NULL,
+                             rect_count);
+}
+
+JNIEXPORT void JNICALL
+Java_com_wayshim_consumer_Native_nativePipelineUpdatePrefs(
+    JNIEnv *env, jclass clazz,
+    jboolean emaEnabled, jfloat emaAlpha,
+    jintArray shortcutKeycodes)
+{
+    (void)clazz;
+    uint16_t stack_codes[32];
+    size_t count = 0;
+    if (shortcutKeycodes) {
+        jsize len = (*env)->GetArrayLength(env, shortcutKeycodes);
+        if (len > 0) {
+            jint tmp[32];
+            jsize n = len > 32 ? 32 : len;
+            (*env)->GetIntArrayRegion(env, shortcutKeycodes, 0, n, tmp);
+            for (jsize i = 0; i < n; i++) {
+                if (tmp[i] > 0 && tmp[i] <= 0xFFFF) {
+                    stack_codes[count++] = (uint16_t)tmp[i];
+                }
+            }
+        }
+    }
+    ip_coord_update_prefs(emaEnabled == JNI_TRUE,
+                          (float)emaAlpha,
+                          count > 0 ? stack_codes : NULL,
+                          count);
 }

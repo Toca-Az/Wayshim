@@ -21,27 +21,7 @@ jni_dir="$repo_dir/consumers/wayshim_v5/android_consumer/app/src/main/jni"
 wc_inc="$repo_dir/wayland_core/include"
 cflags="-std=c11 -O1 -g -Wall -Wextra -Werror $SANITIZE_FLAGS"
 
-echo "=== [1/4] input_grab_ready_test ==="
-$CC $cflags -I "$work" -I "$jni_dir" \
-    "$script_dir/input_grab_ready_test.c" \
-    "$jni_dir/input_grab_wire.c" \
-    "$jni_dir/input_grab_devices.c" \
-    "$jni_dir/input_grab_lease.c" \
-    "$jni_dir/socket_utils.c" \
-    -o "$work/input_grab_ready_test"
-"$work/input_grab_ready_test"
-
-echo "=== [2/4] input_grab_unit_test ==="
-$CC $cflags -I "$work" -I "$jni_dir" \
-    "$script_dir/input_grab_unit_test.c" \
-    "$jni_dir/input_grab_wire.c" \
-    "$jni_dir/input_grab_devices.c" \
-    "$jni_dir/input_grab_lease.c" \
-    "$jni_dir/socket_utils.c" \
-    -o "$work/input_grab_unit_test"
-"$work/input_grab_unit_test"
-
-echo "=== [3/4] socket_utils_test ==="
+echo "=== [1/2] socket_utils_test ==="
 $CC $cflags -I "$work" -I "$jni_dir" \
     "$script_dir/socket_utils_test.c" \
     "$jni_dir/socket_utils.c" \
@@ -212,7 +192,7 @@ void ACameraCaptureSession_close(ACameraCaptureSession *s);
 #endif
 HEADER
 
-echo "=== [5/5] camera_protocol_test ==="
+echo "=== [5/6] camera_protocol_test ==="
 $CC $cflags -I "$work" -I "$work/cam_ndk" -I "$jni_dir" -I "$wc_inc" \
     "$script_dir/camera_protocol_test.c" \
     "$jni_dir/camera_service.c" \
@@ -221,5 +201,163 @@ $CC $cflags -I "$work" -I "$work/cam_ndk" -I "$jni_dir" -I "$wc_inc" \
     "$jni_dir/socket_utils.c" \
     -lpthread -o "$work/camera_protocol_test"
 "$work/camera_protocol_test"
+
+mkdir -p "$work/wc_ndk/android"
+cat > "$work/wc_ndk/jni.h" <<'HEADER'
+#ifndef TEST_WC_JNI_H
+#define TEST_WC_JNI_H
+#include <stdint.h>
+typedef void* jobject;
+typedef void* jclass;
+typedef void* jstring;
+typedef uint8_t jboolean;
+typedef int8_t jbyte;
+typedef int32_t jint;
+typedef int32_t jsize;
+typedef int64_t jlong;
+typedef float jfloat;
+typedef void* jbyteArray;
+typedef void* jintArray;
+typedef void* jfloatArray;
+typedef void* jmethodID;
+typedef const struct JNINativeInterface *JNIEnv;
+typedef const struct JNIInvokeInterface *JavaVM;
+struct JNIInvokeInterface {
+    jint (*GetEnv)(JavaVM *, void **, jint);
+    jint (*AttachCurrentThread)(JavaVM *, JNIEnv **, void *);
+    jint (*DetachCurrentThread)(JavaVM *);
+};
+#define JNI_TRUE 1
+#define JNI_FALSE 0
+#define JNI_OK 0
+#define JNI_EDETACHED (-2)
+#define JNI_VERSION_1_6 0x00010006
+#define JNIEXPORT
+#define JNICALL
+struct JNINativeInterface {
+    jint (*GetJavaVM)(JNIEnv *, JavaVM **);
+    const char *(*GetStringUTFChars)(JNIEnv *, jstring, jboolean *);
+    void (*ReleaseStringUTFChars)(JNIEnv *, jstring, const char *);
+    jobject (*NewGlobalRef)(JNIEnv *, jobject);
+    void (*DeleteGlobalRef)(JNIEnv *, jobject);
+    jobject (*NewLocalRef)(JNIEnv *, jobject);
+    void (*DeleteLocalRef)(JNIEnv *, jobject);
+    jclass (*GetObjectClass)(JNIEnv *, jobject);
+    jmethodID (*GetMethodID)(JNIEnv *, jclass, const char *, const char *);
+    void (*CallVoidMethod)(JNIEnv *, jobject, jmethodID, ...);
+    jbyteArray (*NewByteArray)(JNIEnv *, jint);
+    void (*SetByteArrayRegion)(JNIEnv *, jbyteArray, jint, jint, const int8_t *);
+    jsize (*GetArrayLength)(JNIEnv *, jbyteArray);
+    void (*GetByteArrayRegion)(JNIEnv *, jbyteArray, jsize, jsize, jbyte *);
+    void (*GetIntArrayRegion)(JNIEnv *, jintArray, jsize, jsize, jint *);
+    void (*GetFloatArrayRegion)(JNIEnv *, jfloatArray, jsize, jsize, jfloat *);
+    jboolean (*ExceptionCheck)(JNIEnv *);
+    void (*ExceptionClear)(JNIEnv *);
+};
+#endif
+HEADER
+cat > "$work/wc_ndk/android/native_window.h" <<'HEADER'
+#ifndef TEST_WC_NW_H
+#define TEST_WC_NW_H
+#include <jni.h>
+#include <stdint.h>
+typedef struct ANativeWindow ANativeWindow;
+#define AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM 1
+#define AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM 43
+ANativeWindow *ANativeWindow_fromSurface(JNIEnv *env, jobject surface);
+void ANativeWindow_release(ANativeWindow *w);
+int32_t ANativeWindow_getWidth(ANativeWindow *w);
+int32_t ANativeWindow_getHeight(ANativeWindow *w);
+int32_t ANativeWindow_setBuffersGeometry(ANativeWindow *w, int32_t wi, int32_t h, int32_t f);
+int32_t ANativeWindow_setBuffersDataSpace(ANativeWindow *w, int32_t ds);
+#endif
+HEADER
+cat > "$work/wc_ndk/android/native_window_jni.h" <<'HEADER'
+#include <android/native_window.h>
+HEADER
+cat > "$work/wc_ndk/android/surface_control.h" <<'HEADER'
+#ifndef TEST_WC_SC_H
+#define TEST_WC_SC_H
+#include <jni.h>
+typedef struct ASurfaceControl ASurfaceControl;
+ASurfaceControl *ASurfaceControl_fromJava(JNIEnv *env, jobject sc);
+void ASurfaceControl_release(ASurfaceControl *sc);
+#endif
+HEADER
+cat > "$work/wc_ndk/android/surface_control_jni.h" <<'HEADER'
+#include <android/surface_control.h>
+#ifndef __has_builtin
+#define __has_builtin(x) 0
+#endif
+#if !__has_builtin(__builtin_available)
+#define __builtin_available(...) 0
+#endif
+HEADER
+cat > "$work/wc_ndk/android/data_space.h" <<'HEADER'
+#define ADATASPACE_SRGB 0
+#define ADATASPACE_BT2020_PQ 1
+HEADER
+
+echo "=== [6/9] consumer_state_lifecycle_test ==="
+$CC $cflags -I "$work" -I "$work/wc_ndk" -I "$jni_dir" -I "$jni_dir/input_pipeline" -I "$wc_inc" \
+    "$script_dir/consumer_state_lifecycle_test.c" \
+    "$jni_dir/native_consumer.c" \
+    "$jni_dir/native_callbacks.c" \
+    "$jni_dir/native_input_jni.c" \
+    "$jni_dir/input_pipeline_coord.c" \
+    "$jni_dir/input_pipeline/evdev_decoder.c" \
+    "$jni_dir/input_pipeline/input_router.c" \
+    "$jni_dir/input_pipeline/wayland_input_adapter.c" \
+    "$jni_dir/input_pipeline/evdev_device_mgr.c" \
+    "$jni_dir/input_pipeline/binder_cb_queue.c" \
+    -lpthread -lm -o "$work/consumer_state_lifecycle_test"
+"$work/consumer_state_lifecycle_test"
+
+echo "=== [7/9] input_decoder_test ==="
+$CC $cflags -I "$jni_dir" -I "$jni_dir/input_pipeline" -I "$wc_inc" \
+    "$script_dir/input_decoder_test.c" \
+    "$jni_dir/input_pipeline/evdev_decoder.c" \
+    -lm -o "$work/input_decoder_test"
+"$work/input_decoder_test"
+
+echo "=== [8/9] input_router_test ==="
+$CC $cflags -I "$work" -I "$work/wc_ndk" -I "$jni_dir" -I "$jni_dir/input_pipeline" -I "$wc_inc" \
+    "$script_dir/input_router_test.c" \
+    "$jni_dir/input_pipeline/input_router.c" \
+    "$jni_dir/input_pipeline/wayland_input_adapter.c" \
+    -lpthread -lm -o "$work/input_router_test"
+"$work/input_router_test"
+
+echo "=== [9/11] input_pipeline_integration_test ==="
+$CC $cflags -I "$work" -I "$work/wc_ndk" -I "$jni_dir" -I "$jni_dir/input_pipeline" -I "$wc_inc" \
+    "$script_dir/input_pipeline_integration_test.c" \
+    "$jni_dir/native_consumer.c" \
+    "$jni_dir/native_callbacks.c" \
+    "$jni_dir/native_input_jni.c" \
+    "$jni_dir/input_pipeline_coord.c" \
+    "$jni_dir/input_pipeline/evdev_decoder.c" \
+    "$jni_dir/input_pipeline/input_router.c" \
+    "$jni_dir/input_pipeline/wayland_input_adapter.c" \
+    "$jni_dir/input_pipeline/evdev_device_mgr.c" \
+    "$jni_dir/input_pipeline/binder_cb_queue.c" \
+    -lpthread -lm -o "$work/input_pipeline_integration_test"
+"$work/input_pipeline_integration_test"
+
+echo "=== [10/11] binder_cb_queue_test ==="
+$CC $cflags -I "$jni_dir" -I "$jni_dir/input_pipeline" -I "$wc_inc" \
+    "$script_dir/binder_cb_queue_test.c" \
+    "$jni_dir/input_pipeline/binder_cb_queue.c" \
+    -lpthread -o "$work/binder_cb_queue_test"
+"$work/binder_cb_queue_test"
+
+echo "=== [11/11] device_mgr_lifecycle_test ==="
+$CC $cflags -I "$work" -I "$work/wc_ndk" -I "$jni_dir" -I "$jni_dir/input_pipeline" -I "$wc_inc" \
+    "$script_dir/device_mgr_lifecycle_test.c" \
+    "$jni_dir/input_pipeline/evdev_device_mgr.c" \
+    "$jni_dir/input_pipeline/evdev_decoder.c" \
+    "$jni_dir/input_pipeline/input_router.c" \
+    "$jni_dir/input_pipeline/wayland_input_adapter.c" \
+    -lpthread -lm -o "$work/device_mgr_lifecycle_test"
+"$work/device_mgr_lifecycle_test"
 
 echo "=== ALL NATIVE JNI HOST TESTS PASSED ==="

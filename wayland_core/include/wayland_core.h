@@ -44,7 +44,8 @@ typedef enum wc_input_type {
     WC_INPUT_TABLET_FRAME = 11,
     WC_INPUT_FOCUS = 12,
     WC_INPUT_GAMEPAD_BUTTON = 13,
-    WC_INPUT_GAMEPAD_AXIS = 14
+    WC_INPUT_GAMEPAD_AXIS = 14,
+    WC_INPUT_RESET = 15
 } wc_input_type_t;
 
 typedef struct wc_input_event {

@@ -37,6 +37,8 @@ public final class DisplaySessionController {
         void onAfterReconnect();
         void onTouchpadBoundsUpdate();
         void onWindowRegistrationNeeded();
+        default void onNativeSessionStarted(Native nativeHandle) {}
+        default void onNativeSessionStopped(Native nativeHandle) {}
     }
 
     private final Host host;
@@ -341,6 +343,7 @@ public final class DisplaySessionController {
         connectedW = vw;
         connectedH = vh;
         lastReconnectTimeMs = SystemClock.uptimeMillis();
+        host.onNativeSessionStarted(nativeHandle);
     }
 
     public void cancelPendingReconnect() {
@@ -359,9 +362,10 @@ public final class DisplaySessionController {
         connectedH = 0;
     }
 
-    public void stopNativePipeline() {
+    public void stopDisplaySession() {
         cancelPendingReconnect();
         if (nativeHandle != null) {
+            host.onNativeSessionStopped(nativeHandle);
             nativeHandle.stop();
         }
         connectedW = 0;

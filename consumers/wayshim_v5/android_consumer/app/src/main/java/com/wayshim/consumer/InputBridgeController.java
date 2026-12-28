@@ -76,21 +76,19 @@ final class InputBridgeController {
         this.pointerController = pointerController;
     }
 
+    static final int SLOT_OFFSET_CAPTURED_TOUCHPAD = 32;
+    static final int SLOT_OFFSET_SCREEN_TOUCHPAD = 64;
+    private static final int TOUCHPAD_SLOT_RANGE = 32;
+
     void initTouchpads(Context ctx, SharedPreferences prefs) {
         isTouchpadMode = prefs.getBoolean(AppSettingsStore.KEY_TOUCHPAD_MODE, false);
-        screenTouchpad = new Touchpad(ctx, new TouchpadOutput(true), true);
-        pointerController.initTouchpad(new Touchpad(ctx, new TouchpadOutput(false), false));
+        screenTouchpad = new Touchpad(ctx, new TouchpadOutput(true, SLOT_OFFSET_SCREEN_TOUCHPAD), true);
+        pointerController.initTouchpad(new Touchpad(ctx, new TouchpadOutput(false, SLOT_OFFSET_CAPTURED_TOUCHPAD), false));
         applyTouchpadPrefs(prefs);
     }
 
     void setTouchpadMode(boolean enabled) {
         isTouchpadMode = enabled;
-    }
-
-    Touchpad newGrabbedPad(Context ctx, SharedPreferences prefs) {
-        Touchpad pad = new Touchpad(ctx, new TouchpadOutput(true), true);
-        applyTouchpadPrefs(prefs, pad);
-        return pad;
     }
 
     void applyTouchpadPrefs(SharedPreferences prefs) {
@@ -145,15 +143,6 @@ final class InputBridgeController {
         }
     }
 
-    void dispatchDesktopTouch(MotionEvent ev) {
-        if (isTouchpadMode) {
-            updateTouchpadBounds(null);
-            tabletBridge.dispatchTouchpadWithoutTablet(ev);
-        } else {
-            handleTouchEvent(ev);
-        }
-    }
-
     void releaseScreenTouches() {
         forwardedTouches.releaseAll();
         if (screenTouchpad != null) {
@@ -162,10 +151,7 @@ final class InputBridgeController {
         tabletBridge.cancelAll(SystemClock.uptimeMillis());
     }
 
-    boolean handleTouchEventFromActivity(MotionEvent event, boolean touchscreenGrabbed) {
-        if (touchscreenGrabbed && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
-            return true;
-        }
+    boolean handleTouchEventFromActivity(MotionEvent event) {
         tabletBridge.handleTabletMotionEvent(event);
         boolean mouseEvent = isMouseEvent(event);
         View root = viewport.getRoot();
@@ -399,10 +385,12 @@ final class InputBridgeController {
 
     private final class TouchpadOutput implements Touchpad.Output {
         private final boolean emitMotion;
+        private final int slotOffset;
         private final TouchLedger.BatchBuffer batch = new TouchLedger.BatchBuffer(8);
 
-        TouchpadOutput(boolean emitMotion) {
+        TouchpadOutput(boolean emitMotion, int slotOffset) {
             this.emitMotion = emitMotion;
+            this.slotOffset = slotOffset;
         }
 
         @Override public void onMotion(float dx, float dy) {
@@ -420,8 +408,11 @@ final class InputBridgeController {
         }
 
         @Override public void onTouch(int action, int pointerId, float x, float y) {
+            if (pointerId < 0 || pointerId >= TOUCHPAD_SLOT_RANGE) {
+                return;
+            }
             float[] coords = convertToNativeCoords(x, y);
-            batch.enqueue(action, pointerId, coords[0], coords[1]);
+            batch.enqueue(action, slotOffset + pointerId, coords[0], coords[1]);
         }
 
         @Override public void onTouchFrame() {

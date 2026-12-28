@@ -152,7 +152,14 @@ void wc_cb_set_clip_listening(struct consumer_state *s, jboolean listening)
 void wc_cb_client_connected(void *userdata, uint64_t session_id)
 {
     struct consumer_state *s = (struct consumer_state *)userdata;
-    int32_t client_pid = (s && s->wc_core) ? wc_get_client_pid(s->wc_core) : -1;
+    int32_t client_pid = -1;
+    if (s) {
+        pthread_mutex_lock(&s->input_lock);
+        if (s->wc_core) {
+            client_pid = wc_get_client_pid(s->wc_core);
+        }
+        pthread_mutex_unlock(&s->input_lock);
+    }
     LOGI("wayland_core: client connected (session=%llu, pid=%d)",
          (unsigned long long)session_id, client_pid);
     if (s && client_pid > 0)

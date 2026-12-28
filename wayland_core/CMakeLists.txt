@@ -501,6 +501,50 @@ if(WC_ALL_IMPL_EXIST AND WC_ALL_PROTOCOLS_READY)
                 endif()
                 target_link_libraries(wc_protocol_stress_test PRIVATE wayland_core PkgConfig::WAYLAND_CLIENT)
                 add_test(NAME wc_protocol_stress_test COMMAND wc_protocol_stress_test)
+
+                if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/tests/core_input_reset_test.cpp")
+                    set(_tablet_client_hdr "${WC_GENERATED_PROTO_DIR}/tablet-unstable-v2-client-protocol.h")
+                    set(_tablet_client_src "${WC_GENERATED_PROTO_DIR}/tablet-unstable-v2-client-protocol.c")
+                    set(_pc_client_hdr "${WC_GENERATED_PROTO_DIR}/pointer-constraints-unstable-v1-client-protocol.h")
+                    set(_pc_client_src "${WC_GENERATED_PROTO_DIR}/pointer-constraints-unstable-v1-client-protocol.c")
+                    add_custom_command(
+                        OUTPUT "${_tablet_client_hdr}" "${_tablet_client_src}"
+                        COMMAND "${WC_WAYLAND_SCANNER}" client-header "${CMAKE_CURRENT_SOURCE_DIR}/protocols/tablet-unstable-v2.xml" "${_tablet_client_hdr}"
+                        COMMAND "${WC_WAYLAND_SCANNER}" private-code "${CMAKE_CURRENT_SOURCE_DIR}/protocols/tablet-unstable-v2.xml" "${_tablet_client_src}"
+                        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/protocols/tablet-unstable-v2.xml"
+                        VERBATIM
+                    )
+                    add_custom_command(
+                        OUTPUT "${_pc_client_hdr}" "${_pc_client_src}"
+                        COMMAND "${WC_WAYLAND_SCANNER}" client-header "${CMAKE_CURRENT_SOURCE_DIR}/protocols/pointer-constraints-unstable-v1.xml" "${_pc_client_hdr}"
+                        COMMAND "${WC_WAYLAND_SCANNER}" private-code "${CMAKE_CURRENT_SOURCE_DIR}/protocols/pointer-constraints-unstable-v1.xml" "${_pc_client_src}"
+                        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/protocols/pointer-constraints-unstable-v1.xml"
+                        VERBATIM
+                    )
+                    add_executable(wc_input_reset_test
+                        "${CMAKE_CURRENT_SOURCE_DIR}/src/tests/core_input_reset_test.cpp"
+                        "${_xdg_client_src}"
+                        "${_tablet_client_src}"
+                        "${_pc_client_src}"
+                    )
+                    target_include_directories(wc_input_reset_test PRIVATE
+                        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+                        "${WC_GENERATED_PROTO_DIR}"
+                    )
+                    target_compile_options(wc_input_reset_test PRIVATE
+                        $<$<COMPILE_LANGUAGE:CXX>:${WC_CXX_FLAGS}>
+                        $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra -Werror>
+                    )
+                    if(WAYLAND_CORE_ENABLE_SANITIZERS)
+                        target_compile_options(wc_input_reset_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+                        target_link_options(wc_input_reset_test PRIVATE -fsanitize=address,undefined)
+                    elseif(WAYLAND_CORE_ENABLE_TSAN)
+                        target_compile_options(wc_input_reset_test PRIVATE -fsanitize=thread -fno-omit-frame-pointer)
+                        target_link_options(wc_input_reset_test PRIVATE -fsanitize=thread)
+                    endif()
+                    target_link_libraries(wc_input_reset_test PRIVATE wayland_core PkgConfig::WAYLAND_CLIENT)
+                    add_test(NAME wc_input_reset_test COMMAND wc_input_reset_test)
+                endif()
             endif()
         endif()
     endif()

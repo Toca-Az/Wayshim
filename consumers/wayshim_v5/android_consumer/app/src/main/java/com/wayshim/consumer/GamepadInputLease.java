@@ -34,19 +34,37 @@ public final class GamepadInputLease {
     private final LocalServerSocket owner;
     private boolean restore;
     private boolean closing;
+    private final boolean byDeviceId;
 
     private GamepadInputLease(String[] args) throws Exception {
-        if (args.length != 4)
-            throw new IllegalArgumentException("expected path, name, vendor id and product id");
-        devicePath = args[0];
-        deviceName = args[1];
-        if (devicePath == null || !devicePath.matches("/dev/input/event[0-9]+")
-                || deviceName == null || deviceName.isEmpty()
-                || !args[2].matches("[0-9a-fA-F]{4}")
-                || !args[3].matches("[0-9a-fA-F]{4}"))
+        byDeviceId = args.length == 5 && "--device-id".equals(args[0]);
+        if (!byDeviceId && args.length != 4)
+            throw new IllegalArgumentException(
+                    "expected path, name, vendor id and product id (or --device-id)");
+        final int explicitDeviceId;
+        final String vidHex;
+        final String pidHex;
+        if (byDeviceId) {
+            explicitDeviceId = Integer.parseInt(args[1]);
+            devicePath = "android-input:" + explicitDeviceId;
+            deviceName = args[2];
+            vidHex = args[3];
+            pidHex = args[4];
+        } else {
+            explicitDeviceId = -1;
+            devicePath = args[0];
+            deviceName = args[1];
+            vidHex = args[2];
+            pidHex = args[3];
+            if (devicePath == null || !devicePath.matches("/dev/input/event[0-9]+"))
+                throw new IllegalArgumentException("Invalid evdev controller path");
+        }
+        if (deviceName == null || deviceName.isEmpty()
+                || !vidHex.matches("[0-9a-fA-F]{4}")
+                || !pidHex.matches("[0-9a-fA-F]{4}"))
             throw new IllegalArgumentException("Invalid evdev controller identity");
-        vendorId = Integer.parseInt(args[2], 16);
-        productId = Integer.parseInt(args[3], 16);
+        vendorId = Integer.parseInt(vidHex, 16);
+        productId = Integer.parseInt(pidHex, 16);
 
         Class<?> manager = Class.forName("android.os.ServiceManager");
         IBinder binder = (IBinder) manager.getDeclaredMethod("getService", String.class)
@@ -58,13 +76,19 @@ public final class GamepadInputLease {
         Class<?> api = Class.forName("android.hardware.input.IInputManager");
         getDevice = api.getMethod("getInputDevice", int.class);
         getDeviceIds = api.getMethod("getInputDeviceIds");
-        isEnabled = api.getMethod("isInputDeviceEnabled", int.class);
+        Method isEnabledMethod = null;
+        try {
+            isEnabledMethod = api.getMethod("isInputDeviceEnabled", int.class);
+        } catch (NoSuchMethodException ignored) {
+            // Android 17+ removed IInputManager.isInputDeviceEnabled; use InputDevice.isEnabled().
+        }
+        isEnabled = isEnabledMethod;
         enable = api.getMethod("enableInputDevice", int.class);
         disable = api.getMethod("disableInputDevice", int.class);
-        deviceId = findUniqueDeviceId();
+        deviceId = byDeviceId ? explicitDeviceId : findUniqueDeviceId();
         if (deviceId < 0)
             throw new IllegalStateException("No unique eligible Android controller for "
-                    + devicePath + " '" + deviceName + "' (" + args[2] + ":" + args[3] + ")");
+                    + devicePath + " '" + deviceName + "' (" + vidHex + ":" + pidHex + ")");
         InputDevice device = device();
         if (!GamepadDeviceIdentity.matches(deviceName, vendorId, productId, device))
             throw new IllegalStateException("Controller changed during identity lookup");
@@ -163,14 +187,18 @@ public final class GamepadInputLease {
     }
 
     private boolean enabled() throws Exception {
-        return (Boolean) isEnabled.invoke(input, deviceId);
+        if (isEnabled != null) {
+            return (Boolean) isEnabled.invoke(input, deviceId);
+        }
+        InputDevice dev = device();
+        return dev != null && dev.isEnabled();
     }
 
     // Serialize suppression/restoration; shutdown must not overtake disable().
     private synchronized void acquire() throws Exception {
         if (closing)
             throw new IllegalStateException("Controller lease already closing");
-        if (!sameDevice() || findUniqueDeviceId() != deviceId)
+        if (!sameDevice() || (!byDeviceId && findUniqueDeviceId() != deviceId))
             throw new IllegalStateException("Controller changed before suppression");
         StructPollfd parent = new StructPollfd();
         parent.fd = FileDescriptor.in;
@@ -185,7 +213,7 @@ public final class GamepadInputLease {
             disable.invoke(input, deviceId);
             waitEnabled(false);
         }
-        if (!sameDevice() || findUniqueDeviceId() != deviceId)
+        if (!sameDevice() || (!byDeviceId && findUniqueDeviceId() != deviceId))
             throw new IllegalStateException("Controller identity changed during suppression");
         if (enabled())
             throw new IllegalStateException("Android controller suppression was not retained");
@@ -224,7 +252,8 @@ public final class GamepadInputLease {
 
     /** Called by app_process as root, never by an Activity in the app process. */
     public static void main(String[] args) {
-        if (Process.myUid() != 0 || args.length != 4)
+        if (Process.myUid() != 0
+                || (args.length != 4 && !(args.length == 5 && "--device-id".equals(args[0]))))
             return;
         GamepadInputLease lease = null;
         Thread cleanup = null;

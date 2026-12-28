@@ -27,6 +27,16 @@ public final class Native {
         void nativeSetClipboardUtf8(byte[] utf8);
     }
 
+    public interface PipelineCallbacks {
+        void onHudTouch(int action, int pointerId, float x, float y,
+                        int timeMsec, long layoutVersion,
+                        int pointerSeq, long streamGeneration);
+        void onHudCancelAll(long cancelGeneration);
+        void onLocalShortcut(int keycode);
+        default void onNativeInputState(int state, long targetId,
+                                        long surfaceEpoch, long layoutVersion) {}
+    }
+
     private interface ParcelWriter {
         void write(Parcel p);
     }
@@ -245,9 +255,65 @@ public final class Native {
         WayshimHostClient.getTargets(hostGeneration, id).stateTarget = stateTarget;
     }
 
+    public void setPipelineTarget(PipelineCallbacks pipelineTarget) {
+        long id = snapshotSessionId();
+        if (id == 0) return;
+        WayshimHostClient.getTargets(hostGeneration, id).pipelineTarget = pipelineTarget;
+    }
+
+    public boolean setInputTarget(boolean bind) {
+        return transactVoid(WayshimHostBridge.TX_SET_INPUT_TARGET, false,
+                p -> p.writeInt(bind ? 1 : 0));
+    }
+
+    public void syncHudLayout(int rotation, float physW, float physH,
+                              float vpX, float vpY, float vpW, float vpH,
+                              float coreW, float coreH, boolean autoStretch,
+                              long layoutVersion, float[] hudRectsFlat) {
+        transactVoid(WayshimHostBridge.TX_SYNC_HUD_LAYOUT, true, p -> {
+            p.writeInt(rotation);
+            p.writeFloat(physW);
+            p.writeFloat(physH);
+            p.writeFloat(vpX);
+            p.writeFloat(vpY);
+            p.writeFloat(vpW);
+            p.writeFloat(vpH);
+            p.writeFloat(coreW);
+            p.writeFloat(coreH);
+            p.writeInt(autoStretch ? 1 : 0);
+            p.writeLong(layoutVersion);
+            p.writeFloatArray(hudRectsFlat);
+        });
+    }
+
+    public void updateInputPrefs(boolean emaEnabled, float emaAlpha, int[] shortcutKeycodes) {
+        transactVoid(WayshimHostBridge.TX_UPDATE_INPUT_PREFS, true, p -> {
+            p.writeInt(emaEnabled ? 1 : 0);
+            p.writeFloat(emaAlpha);
+            p.writeIntArray(shortcutKeycodes);
+        });
+    }
+
+    public boolean startNativeInputPipeline(boolean grabTouch, boolean grabPointer,
+                                            boolean grabKeyboard,
+                                            boolean emaEnabled, float emaAlpha) {
+        return transactVoid(WayshimHostBridge.TX_PIPELINE_START, false, p -> {
+            p.writeInt(grabTouch ? 1 : 0);
+            p.writeInt(grabPointer ? 1 : 0);
+            p.writeInt(grabKeyboard ? 1 : 0);
+            p.writeInt(emaEnabled ? 1 : 0);
+            p.writeFloat(emaAlpha);
+        });
+    }
+
+    public void stopNativeInputPipeline() {
+        transactVoid(WayshimHostBridge.TX_PIPELINE_STOP, false, null);
+    }
+
     public void disconnectClient() { transactVoid(WayshimHostBridge.TX_DISCONNECT_CLIENT, false, null); }
     public int getClientPid() { return transactInt(WayshimHostBridge.TX_GET_CLIENT_PID, 0); }
     public void setFocused(boolean focused) { transactVoid(WayshimHostBridge.TX_SET_FOCUSED, false, p -> p.writeInt(focused ? 1 : 0)); }
+    public void resetInputState() { transactVoid(WayshimHostBridge.TX_RESET_INPUT_STATE, false, null); }
     public void setCustomResolution(int width, int height) { transactVoid(WayshimHostBridge.TX_SET_CUSTOM_RES, false, p -> { p.writeInt(width); p.writeInt(height); }); }
     public void setDisplayScale(int scale120) { transactVoid(WayshimHostBridge.TX_SET_DISPLAY_SCALE, false, p -> p.writeInt(scale120)); }
     public void setScreenSize(int width, int height) { transactVoid(WayshimHostBridge.TX_SET_SCREEN_SIZE, false, p -> { p.writeInt(width); p.writeInt(height); }); }
@@ -331,6 +397,7 @@ public final class Native {
     static native long nativeCreate();
     static native void nativeDestroy(long handle);
     static native void nativeSetFocused(long handle, boolean focused);
+    static native void nativeResetInputState(long handle);
     static native void nativeConfigure(long handle, String socketPath, boolean useRoot,
                                        String helperPath, String bridgePath,
                                        boolean topAppEnable, String topAppPath,
@@ -366,4 +433,19 @@ public final class Native {
     static native void nativeSetMicEnabled(long handle, boolean enabled);
     static native void nativeSetAudioLatency(long handle, int speakerMs, int micMs);
     static native void nativeSetAudioKeepalive(long handle, boolean enabled);
+    static native boolean nativePipelineStart(Object cbTarget,
+                                              boolean grabTouch,
+                                              boolean grabPointer,
+                                              boolean grabKeyboard,
+                                              boolean emaEnabled,
+                                              float emaAlpha);
+    static native void nativePipelineStop();
+    static native boolean nativePipelineSetTarget(long handle, long sessionId);
+    static native void nativePipelineUpdateViewport(int rotation, float physW, float physH,
+                                                    float vpX, float vpY, float vpW, float vpH,
+                                                    float coreW, float coreH,
+                                                    boolean autoStretch, long layoutVersion,
+                                                    float[] hudRectsFlat);
+    static native void nativePipelineUpdatePrefs(boolean emaEnabled, float emaAlpha,
+                                                 int[] shortcutKeycodes);
 }

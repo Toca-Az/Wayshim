@@ -73,6 +73,7 @@ final class WayshimHostClient {
         volatile Runnable stateTarget;
         volatile Native.ActivityCallbacks activityTarget;
         volatile Native.ClipboardCallbacks clipboardTarget;
+        volatile Native.PipelineCallbacks pipelineTarget;
         final WayshimHostBridge.ChunkAssembler clipAssembler = new WayshimHostBridge.ChunkAssembler();
     }
 
@@ -372,6 +373,45 @@ final class WayshimHostClient {
                     if (full != null) {
                         Native.ClipboardCallbacks cb = targets.clipboardTarget;
                         if (cb != null) cb.nativeSetClipboardUtf8(full);
+                    }
+                    return true;
+                }
+                case WayshimHostBridge.CB_HUD_TOUCH: {
+                    int action = data.readInt();
+                    int pointerId = data.readInt();
+                    float x = data.readFloat();
+                    float y = data.readFloat();
+                    int timeMsec = data.readInt();
+                    long layoutVersion = data.readLong();
+                    int pointerSeq = data.readInt();
+                    long streamGeneration = data.readLong();
+                    Native.PipelineCallbacks cb = targets.pipelineTarget;
+                    if (cb != null) {
+                        cb.onHudTouch(action, pointerId, x, y, timeMsec,
+                                layoutVersion, pointerSeq, streamGeneration);
+                    }
+                    return true;
+                }
+                case WayshimHostBridge.CB_HUD_TOUCH_CANCEL: {
+                    long cancelGen = data.readLong();
+                    Native.PipelineCallbacks cb = targets.pipelineTarget;
+                    if (cb != null) cb.onHudCancelAll(cancelGen);
+                    return true;
+                }
+                case WayshimHostBridge.CB_LOCAL_SHORTCUT: {
+                    int keycode = data.readInt();
+                    Native.PipelineCallbacks cb = targets.pipelineTarget;
+                    if (cb != null) cb.onLocalShortcut(keycode);
+                    return true;
+                }
+                case WayshimHostBridge.CB_NATIVE_INPUT_STATE: {
+                    int state = data.readInt();
+                    long targetId = data.readLong();
+                    long surfaceEpoch = data.readLong();
+                    long layoutVersion = data.readLong();
+                    Native.PipelineCallbacks cb = targets.pipelineTarget;
+                    if (cb != null) {
+                        cb.onNativeInputState(state, targetId, surfaceEpoch, layoutVersion);
                     }
                     return true;
                 }

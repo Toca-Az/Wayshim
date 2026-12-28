@@ -149,4 +149,103 @@ public class WayshimHostBridgeTest {
         assertEquals(0, policy.consecutiveDeaths());
         assertFalse(policy.hasExceededMaxDeaths());
     }
+
+    @Test
+    public void transactionCodes_includeDistinctResetInputState() {
+        int[] codes = {
+                WayshimHostBridge.TX_PING,
+                WayshimHostBridge.TX_CREATE,
+                WayshimHostBridge.TX_DESTROY,
+                WayshimHostBridge.TX_CONFIGURE,
+                WayshimHostBridge.TX_START,
+                WayshimHostBridge.TX_STOP,
+                WayshimHostBridge.TX_DETACH_SURFACE,
+                WayshimHostBridge.TX_HAS_ACTIVITY_TARGET,
+                WayshimHostBridge.TX_DISCONNECT_CLIENT,
+                WayshimHostBridge.TX_GET_CLIENT_PID,
+                WayshimHostBridge.TX_SET_FOCUSED,
+                WayshimHostBridge.TX_SET_CUSTOM_RES,
+                WayshimHostBridge.TX_SET_DISPLAY_SCALE,
+                WayshimHostBridge.TX_SET_SCREEN_SIZE,
+                WayshimHostBridge.TX_SEND_TOUCH,
+                WayshimHostBridge.TX_SEND_TOUCH_FRAME,
+                WayshimHostBridge.TX_SEND_KEY,
+                WayshimHostBridge.TX_SEND_MOUSE_MOTION,
+                WayshimHostBridge.TX_SEND_MOUSE_BUTTON,
+                WayshimHostBridge.TX_SEND_MOUSE_SCROLL,
+                WayshimHostBridge.TX_SEND_TABLET_SAMPLE,
+                WayshimHostBridge.TX_SET_REFRESH_RATE,
+                WayshimHostBridge.TX_SEND_CLIPBOARD,
+                WayshimHostBridge.TX_SEND_TEXT_INPUT,
+                WayshimHostBridge.TX_SET_MIC_ENABLED,
+                WayshimHostBridge.TX_SET_AUDIO_LATENCY,
+                WayshimHostBridge.TX_SET_AUDIO_KEEPALIVE,
+                WayshimHostBridge.TX_SEND_CLIPBOARD_CHUNK,
+                WayshimHostBridge.TX_SEND_TOUCH_BATCH,
+                WayshimHostBridge.TX_RESET_INPUT_STATE,
+                WayshimHostBridge.TX_SET_INPUT_TARGET,
+                WayshimHostBridge.TX_SYNC_HUD_LAYOUT,
+                WayshimHostBridge.TX_UPDATE_INPUT_PREFS,
+                WayshimHostBridge.TX_PIPELINE_START,
+                WayshimHostBridge.TX_PIPELINE_STOP
+        };
+        java.util.HashSet<Integer> seen = new java.util.HashSet<>();
+        for (int code : codes) {
+            assertTrue("Duplicate TX code: " + code, seen.add(code));
+        }
+        assertEquals(35, seen.size());
+    }
+
+    @Test
+    public void callbackCodes_areDistinct() {
+        int[] codes = {
+                WayshimHostBridge.CB_STATE_RUN,
+                WayshimHostBridge.CB_ON_FALLBACK,
+                WayshimHostBridge.CB_ON_DISPLAY_ERROR,
+                WayshimHostBridge.CB_SET_CONSUMER_VAR,
+                WayshimHostBridge.CB_CLIP_LISTENING,
+                WayshimHostBridge.CB_CLIP_UTF8,
+                WayshimHostBridge.CB_CLIP_UTF8_CHUNK,
+                WayshimHostBridge.CB_HUD_TOUCH,
+                WayshimHostBridge.CB_HUD_TOUCH_CANCEL,
+                WayshimHostBridge.CB_LOCAL_SHORTCUT,
+                WayshimHostBridge.CB_NATIVE_INPUT_STATE
+        };
+        java.util.HashSet<Integer> seen = new java.util.HashSet<>();
+        for (int code : codes) {
+            assertTrue("Duplicate CB code: " + code, seen.add(code));
+        }
+        assertEquals(11, seen.size());
+    }
+
+    @Test
+    public void localShortcuts_collectAndMapEvdevCodes() {
+        java.util.Map<String, Object> backing = new java.util.HashMap<>();
+        backing.put(LocalShortcuts.KEY_HUD_TOGGLE_SCANCODE, 87);
+        backing.put(LocalShortcuts.KEY_CLIP_UP_SCANCODE, 88);
+        backing.put(LocalShortcuts.KEY_CLIP_DOWN_SCANCODE, 88); // duplicate ignored
+
+        android.content.SharedPreferences prefs = (android.content.SharedPreferences)
+                java.lang.reflect.Proxy.newProxyInstance(
+                        android.content.SharedPreferences.class.getClassLoader(),
+                        new Class<?>[]{android.content.SharedPreferences.class},
+                        (proxy, method, args) -> {
+                            String name = method.getName();
+                            if ("getInt".equals(name) && args != null && args.length == 2) {
+                                Object val = backing.get(args[0]);
+                                return val instanceof Integer ? val : args[1];
+                            }
+                            if ("getBoolean".equals(name) && args != null && args.length == 2) {
+                                Object val = backing.get(args[0]);
+                                return val instanceof Boolean ? val : args[1];
+                            }
+                            return null;
+                        });
+
+        int[] collected = LocalShortcuts.collectShortcutEvdevCodes(prefs);
+        assertArrayEquals(new int[]{87, 88}, collected);
+        assertEquals(LocalShortcuts.ACTION_TOGGLE_HUD, LocalShortcuts.actionForEvdevCode(prefs, 87));
+        assertEquals(LocalShortcuts.ACTION_CLIP_UP, LocalShortcuts.actionForEvdevCode(prefs, 88));
+        assertEquals(LocalShortcuts.ACTION_NONE, LocalShortcuts.actionForEvdevCode(prefs, 99));
+    }
 }

@@ -59,10 +59,12 @@ public final class AppSettingsStore {
     public static final String KEY_PAD_SCROLL_GUARD_MS = "pad_scroll_guard_ms";
 
     // Immersive
-    public static final String KEY_IMMERSIVE_ENABLED = ImmersiveMode.KEY_ENABLED;
-    public static final String KEY_IMMERSIVE_KEYCODE = ImmersiveMode.KEY_KEYCODE;
-    public static final String KEY_IMMERSIVE_SCANCODE = ImmersiveMode.KEY_SCANCODE;
-    public static final String KEY_IMMERSIVE_HUD_TOUCH = ImmersiveMode.KEY_HUD_TOUCH;
+    public static final String KEY_IMMERSIVE_ENABLED = "immersive_enabled";
+    public static final String KEY_IMMERSIVE_KEYCODE = "immersive_keycode";
+    public static final String KEY_IMMERSIVE_SCANCODE = "immersive_scancode";
+    public static final String KEY_IMMERSIVE_HUD_TOUCH = "immersive_hud_touch";
+    public static final boolean DEFAULT_IMMERSIVE_HUD_TOUCH = true;
+    public static final String KEY_IMMERSIVE_AUTO_ENTER = "immersive_auto_enter";
 
     private final SharedPreferences prefs;
 
@@ -230,6 +232,6 @@ public final class AppSettingsStore {
     }
 
     public boolean isImmersiveHudTouch() {
-        return prefs.getBoolean(KEY_IMMERSIVE_HUD_TOUCH, ImmersiveMode.DEFAULT_HUD_TOUCH);
+        return prefs.getBoolean(KEY_IMMERSIVE_HUD_TOUCH, DEFAULT_IMMERSIVE_HUD_TOUCH);
     }
 }

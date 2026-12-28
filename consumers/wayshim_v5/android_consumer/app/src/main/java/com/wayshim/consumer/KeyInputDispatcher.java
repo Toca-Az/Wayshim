@@ -175,6 +175,12 @@ final class KeyInputDispatcher {
             case LocalShortcuts.ACTION_CLIP_DOWN:
                 pullClipboardFromRemote();
                 break;
+            case LocalShortcuts.ACTION_TOGGLE_IMMERSIVE:
+                if (immersive != null && immersive.isActive()) {
+                    immersive.suppressToggleTail(immersive.boundScanCode());
+                    immersive.stopNativePipeline();
+                }
+                break;
             default:
                 break;
         }

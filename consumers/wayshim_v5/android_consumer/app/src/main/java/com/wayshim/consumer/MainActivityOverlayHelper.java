@@ -36,12 +36,11 @@ final class MainActivityOverlayHelper {
         InputBridgeController getInputBridge();
         CapturedPointerController getPointerController();
         KeyInputDispatcher getKeyDispatcher();
-        GrabbedTouchRouter getGrabbedTouchRouter();
         DisplayViewport getViewport();
         void relayout();
         boolean onActivityTouchEvent(MotionEvent event);
         boolean onActivityGenericMotionEvent(MotionEvent event);
-        void stopNativePipeline();
+        void stopDisplaySession();
     }
 
     private static final String TAG = "Wayshim";
@@ -329,9 +328,6 @@ final class MainActivityOverlayHelper {
                 ? HudOverlayView.LAYER_KEYBOARD
                 : HudOverlayView.LAYER_HUD);
         int next = wantHud ? View.VISIBLE : View.GONE;
-        if (next == View.GONE && mHudOverlay.getVisibility() != View.GONE) {
-            host.getGrabbedTouchRouter().cancelOverlayTouches();
-        }
         mHudOverlay.setVisibility(next);
     }
 
@@ -361,6 +357,56 @@ final class MainActivityOverlayHelper {
         return kb != null && kb.getVisibility() == View.VISIBLE
                 && x >= kb.getX() && y >= kb.getY()
                 && x < kb.getX() + kb.getWidth() && y < kb.getY() + kb.getHeight();
+    }
+
+    static final int MAX_HUD_RECTS = 64;
+
+    float[] exportHudRectsFlat() {
+        java.util.ArrayList<Float> rects = new java.util.ArrayList<>();
+        if (mHudOverlay != null && mHudOverlay.getVisibility() == View.VISIBLE) {
+            collectViewGroupRects(mHudOverlay, mHudOverlay.getX(), mHudOverlay.getY(), rects);
+        }
+        View kb = mVirtualKeyboardView;
+        if (kb != null && kb.getVisibility() == View.VISIBLE
+                && kb.getWidth() > 0 && kb.getHeight() > 0
+                && (rects.size() / 4) < MAX_HUD_RECTS) {
+            float left = kb.getX();
+            float top = kb.getY();
+            rects.add(left);
+            rects.add(top);
+            rects.add(left + kb.getWidth());
+            rects.add(top + kb.getHeight());
+        }
+        float[] out = new float[rects.size()];
+        for (int i = 0; i < rects.size(); i++) {
+            out[i] = rects.get(i);
+        }
+        return out;
+    }
+
+    private static void collectViewGroupRects(android.view.ViewGroup parent,
+                                              float offsetX, float offsetY,
+                                              java.util.ArrayList<Float> out) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            if ((out.size() / 4) >= MAX_HUD_RECTS) {
+                return;
+            }
+            View child = parent.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE
+                    || child.getWidth() <= 0 || child.getHeight() <= 0) {
+                continue;
+            }
+            float left = offsetX + child.getX();
+            float top = offsetY + child.getY();
+            if (child instanceof android.view.ViewGroup) {
+                collectViewGroupRects((android.view.ViewGroup) child, left, top, out);
+            } else {
+                out.add(left);
+                out.add(top);
+                out.add(left + child.getWidth());
+                out.add(top + child.getHeight());
+            }
+        }
     }
 
     void onResumeVirtualKeyboard() {
@@ -420,7 +466,7 @@ final class MainActivityOverlayHelper {
     void showDisplayErrorDialog(int error) {
         Activity act = host.getActivity();
         Log.e(TAG, "HDR display connection rejected: " + error);
-        host.stopNativePipeline();
+        host.stopDisplaySession();
         View dialogView = LayoutInflater.from(act).inflate(R.layout.dialog_editorial_info, null);
         ((TextView) dialogView.findViewById(R.id.txt_dialog_title)).setText(R.string.hdr_error_title);
         ((TextView) dialogView.findViewById(R.id.txt_dialog_message)).setText(

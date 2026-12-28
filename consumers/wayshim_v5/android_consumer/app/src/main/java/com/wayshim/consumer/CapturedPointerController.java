@@ -16,8 +16,6 @@ import android.view.View;
  */
 final class CapturedPointerController {
     private static final int CONSUMER_VAR_CAPTURE_MOUSE = 1;
-    /** Raw mouse speed at which half of the configured acceleration is applied. */
-    private static final float RELATIVE_ACCEL_REFERENCE_COUNTS_PER_S = 1000f;
 
     private final Context context;
     private final DisplayViewport viewport;
@@ -277,14 +275,6 @@ final class CapturedPointerController {
                     (pointerY - originY) * scaleY,
                     dx * scaleX, dy * scaleY);
         }
-    }
-
-    void movePointerRelative(float dx, float dy, float speedCountsPerSecond, float density) {
-        float scale = captureMouseForced
-                ? evdevMouseSpeed
-                : computePointerScale(evdevMouseSpeed,
-                        speedCountsPerSecond / RELATIVE_ACCEL_REFERENCE_COUNTS_PER_S);
-        movePointerBy(dx * scale * density, dy * scale * density);
     }
 
     void updateCapturedTouchpadBounds(MotionEvent capturedEvent, int width, int height) {

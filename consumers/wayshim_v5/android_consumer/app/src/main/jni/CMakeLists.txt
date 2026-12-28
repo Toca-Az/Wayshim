@@ -27,11 +27,28 @@ if(WAYSHIM_TRACY AND _wc_git_exe)
     )
 endif()
 
+add_library(wayshim_input_pipeline STATIC
+    input_pipeline/evdev_decoder.c
+    input_pipeline/input_router.c
+    input_pipeline/wayland_input_adapter.c
+    input_pipeline/binder_cb_queue.c
+    input_pipeline/evdev_device_mgr.c
+)
+
+target_include_directories(wayshim_input_pipeline PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/input_pipeline
+    ${WAYSHIM_ROOT}/wayland_core/include
+)
+
+target_compile_options(wayshim_input_pipeline PRIVATE -O3 -flto -Wall -Wextra -Werror -fvisibility=hidden)
+
 add_library(wayshim_consumer SHARED
     native_consumer.c
     native_callbacks.c
     native_topapp.c
     native_input_jni.c
+    input_pipeline_coord.c
     native_audio.c
     camera_service.c
     camera_capture.c
@@ -57,6 +74,7 @@ set_target_properties(wayshim_consumer PROPERTIES
 )
 
 target_link_libraries(wayshim_consumer
+    wayshim_input_pipeline
     android
     nativewindow
     log
@@ -112,31 +130,6 @@ set_target_properties(fdhelper PROPERTIES
 )
 
 target_link_libraries(fdhelper log)
-
-# Root helper for "immersive mode": grabs the input devices (EVIOCGRAB) and
-# streams their events to the app over a bridge socket. Same lib*.so packaging
-# trick as fdhelper above -- the app launches it via `su -c` because
-# untrusted_app cannot read /dev/input itself.
-add_executable(inputgrab
-    input_grab.c
-    input_grab_wire.c
-    input_grab_devices.c
-    input_grab_lease.c
-    socket_utils.c
-)
-
-target_include_directories(inputgrab PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
-target_compile_options(inputgrab PRIVATE -Wall -Wextra -Werror)
-
-set_target_properties(inputgrab PROPERTIES
-    PREFIX "lib"
-    OUTPUT_NAME "inputgrab"
-    SUFFIX ".so"
-)
-
-target_link_libraries(inputgrab log)
 
 # Persistent root helper for foreground scheduling.
 # Same lib*.so packaging trick so it lands in nativeLibraryDir executable.

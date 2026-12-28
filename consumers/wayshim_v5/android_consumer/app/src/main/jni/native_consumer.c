@@ -4,6 +4,7 @@
 #include <android/data_space.h>
 #include <android/native_window_jni.h>
 #include <android/surface_control_jni.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -131,21 +132,191 @@ static void wc_resolve_socket_path(struct consumer_state *s, char *out, size_t o
 void wc_post_input_locked(struct consumer_state *s, const wc_input_event_t *ev)
 {
     pthread_mutex_lock(&s->input_lock);
-    if (s->wc_core)
+    if (s->wc_core && s->window_attached)
         (void)wc_post_input(s->wc_core, ev);
     pthread_mutex_unlock(&s->input_lock);
 }
 
+JNIEXPORT void JNICALL
+Java_com_wayshim_consumer_Native_nativeResetInputState(
+    JNIEnv *env, jclass clazz, jlong handle)
+{
+    (void)env; (void)clazz;
+    struct consumer_state *s = STATE(handle);
+    if (!s)
+        return;
+    pthread_mutex_lock(&s->input_lock);
+    if (s->wc_core)
+        (void)wc_reset_input_state(s->wc_core);
+    pthread_mutex_unlock(&s->input_lock);
+}
+
+static pthread_mutex_t g_hooks_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_hooks_cv = PTHREAD_COND_INITIALIZER;
+static wc_input_target_hooks_t g_target_hooks = {0};
+static int g_hooks_in_flight = 0;
+static _Thread_local int tls_hook_depth = 0;
+static atomic_uint_fast64_t g_next_instance_id = 0;
+
+bool wc_set_input_target_hooks(const wc_input_target_hooks_t *hooks)
+{
+    if (tls_hook_depth > 0) {
+        LOGE("wc_set_input_target_hooks rejected: re-entrant call from active hook callback (depth=%d)",
+             tls_hook_depth);
+        return false;
+    }
+    pthread_mutex_lock(&g_hooks_lock);
+    while (g_hooks_in_flight > 0) {
+        pthread_cond_wait(&g_hooks_cv, &g_hooks_lock);
+    }
+    if (hooks)
+        g_target_hooks = *hooks;
+    else
+        memset(&g_target_hooks, 0, sizeof(g_target_hooks));
+    pthread_mutex_unlock(&g_hooks_lock);
+    return true;
+}
+
+static void wc_notify_surface_ready(struct consumer_state *s,
+                                    uint64_t target_id,
+                                    bool ready,
+                                    uint64_t surface_epoch)
+{
+    pthread_mutex_lock(&g_hooks_lock);
+    void (*fn)(struct consumer_state *, uint64_t, bool, uint64_t) =
+        g_target_hooks.on_surface_ready;
+    if (fn)
+        g_hooks_in_flight++;
+    pthread_mutex_unlock(&g_hooks_lock);
+
+    if (!fn)
+        return;
+
+    int prev_depth = tls_hook_depth;
+    tls_hook_depth = prev_depth + 1;
+    fn(s, target_id, ready, surface_epoch);
+    tls_hook_depth = prev_depth;
+
+    pthread_mutex_lock(&g_hooks_lock);
+    g_hooks_in_flight--;
+    if (g_hooks_in_flight == 0)
+        pthread_cond_broadcast(&g_hooks_cv);
+    pthread_mutex_unlock(&g_hooks_lock);
+}
+
+static void wc_notify_invalidate_target(struct consumer_state *s,
+                                        uint64_t target_id,
+                                        uint64_t surface_epoch)
+{
+    pthread_mutex_lock(&g_hooks_lock);
+    void (*fn)(struct consumer_state *, uint64_t, uint64_t) =
+        g_target_hooks.on_invalidate_target;
+    if (fn)
+        g_hooks_in_flight++;
+    pthread_mutex_unlock(&g_hooks_lock);
+
+    if (!fn)
+        return;
+
+    int prev_depth = tls_hook_depth;
+    tls_hook_depth = prev_depth + 1;
+    fn(s, target_id, surface_epoch);
+    tls_hook_depth = prev_depth;
+
+    pthread_mutex_lock(&g_hooks_lock);
+    g_hooks_in_flight--;
+    if (g_hooks_in_flight == 0)
+        pthread_cond_broadcast(&g_hooks_cv);
+    pthread_mutex_unlock(&g_hooks_lock);
+}
+
+bool consumer_state_acquire(struct consumer_state *s)
+{
+    if (!s)
+        return false;
+    int cur = atomic_load_explicit(&s->refcnt, memory_order_acquire);
+    while (cur > 0) {
+        if (cur == INT_MAX)
+            return false;
+        if (atomic_compare_exchange_weak_explicit(
+                &s->refcnt, &cur, cur + 1,
+                memory_order_acq_rel, memory_order_acquire)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void consumer_state_release(struct consumer_state *s)
+{
+    if (!s)
+        return;
+    int cur = atomic_load_explicit(&s->refcnt, memory_order_acquire);
+    while (cur > 0) {
+        if (atomic_compare_exchange_weak_explicit(
+                &s->refcnt, &cur, cur - 1,
+                memory_order_acq_rel, memory_order_acquire)) {
+            if (cur != 1)
+                return;
+            pthread_cond_destroy(&s->topapp_cv);
+            pthread_mutex_destroy(&s->cb_lock);
+            pthread_mutex_destroy(&s->topapp_lock);
+            pthread_mutex_destroy(&s->cfg_lock);
+            pthread_mutex_destroy(&s->input_lock);
+            pthread_mutex_destroy(&s->lock);
+            LOGI("instance %p destroyed", (void *)s);
+            free(s);
+            return;
+        }
+    }
+    LOGE("consumer_state_release underflow on %p (cur=%d)", (void *)s, cur);
+}
+
+void consumer_state_snapshot_epoch_locked(struct consumer_state *s,
+                                          bool *out_attached,
+                                          uint64_t *out_epoch)
+{
+    if (!s) {
+        if (out_attached) *out_attached = false;
+        if (out_epoch) *out_epoch = 0;
+        return;
+    }
+    pthread_mutex_lock(&s->input_lock);
+    if (out_attached) *out_attached = s->window_attached;
+    if (out_epoch) *out_epoch = s->surface_epoch;
+    pthread_mutex_unlock(&s->input_lock);
+}
+
+bool consumer_state_post_input_if_epoch(struct consumer_state *s,
+                                        uint64_t expected_epoch,
+                                        const wc_input_event_t *ev)
+{
+    if (!s || !ev)
+        return false;
+    bool posted = false;
+    pthread_mutex_lock(&s->input_lock);
+    if (s->wc_core && s->window_attached && s->surface_epoch == expected_epoch) {
+        posted = (wc_post_input(s->wc_core, ev) == WC_OK);
+    }
+    pthread_mutex_unlock(&s->input_lock);
+    return posted;
+}
+
 /* Detach s->wc_core atomically with respect to input_lock before stopping/destroying it.
  * Caller must hold s->lock. */
-static wc_core_t *wc_detach_core_locked(struct consumer_state *s)
+static wc_core_t *wc_detach_core_locked(struct consumer_state *s, uint64_t *out_epoch)
 {
     pthread_mutex_lock(&s->input_lock);
     wc_core_t *old = s->wc_core;
     s->wc_core = NULL;
+    s->window_attached = false;
+    s->surface_epoch++;
+    uint64_t epoch = s->surface_epoch;
     s->motion_has_last = false;
     pthread_mutex_unlock(&s->input_lock);
     s->active_wc_socket[0] = '\0';
+    if (out_epoch)
+        *out_epoch = epoch;
     return old;
 }
 
@@ -171,6 +342,10 @@ Java_com_wayshim_consumer_Native_nativeCreate(JNIEnv *env, jclass clazz)
     struct consumer_state *s = calloc(1, sizeof(*s));
     if (!s)
         return 0;
+    atomic_init(&s->refcnt, 1);
+    s->instance_id = atomic_fetch_add_explicit(&g_next_instance_id, 1, memory_order_relaxed) + 1;
+    s->window_attached = false;
+    s->surface_epoch = 0;
     pthread_mutex_init(&s->lock, NULL);
     pthread_mutex_init(&s->input_lock, NULL);
     pthread_mutex_init(&s->cfg_lock, NULL);
@@ -195,12 +370,15 @@ Java_com_wayshim_consumer_Native_nativeDestroy(JNIEnv *env, jclass clazz, jlong 
     if (!s)
         return;
 
+    uint64_t target_id = s->instance_id;
+    uint64_t inv_epoch = 0;
+
     pthread_mutex_lock(&s->lock);
     audio_stop(s->audio);
     clipboard_bridge_stop(s->clipboard);
     wc_topapp_worker_stop(s);
     topapp_restore_tree(s);
-    wc_core_t *old_core = wc_detach_core_locked(s);
+    wc_core_t *old_core = wc_detach_core_locked(s, &inv_epoch);
     if (old_core) {
         wc_set_surface_control(old_core, NULL, NULL, 0, 0, 0, 0, 0, false);
         wc_stop(old_core);
@@ -212,6 +390,8 @@ Java_com_wayshim_consumer_Native_nativeDestroy(JNIEnv *env, jclass clazz, jlong 
         s->window = NULL;
     }
     pthread_mutex_unlock(&s->lock);
+
+    wc_notify_invalidate_target(s, target_id, inv_epoch);
 
     audio_destroy(s->audio);
     s->audio = NULL;
@@ -240,14 +420,7 @@ Java_com_wayshim_consumer_Native_nativeDestroy(JNIEnv *env, jclass clazz, jlong 
             wc_jni_detach(attached);
         }
     }
-    pthread_cond_destroy(&s->topapp_cv);
-    pthread_mutex_destroy(&s->cb_lock);
-    pthread_mutex_destroy(&s->topapp_lock);
-    pthread_mutex_destroy(&s->cfg_lock);
-    pthread_mutex_destroy(&s->input_lock);
-    pthread_mutex_destroy(&s->lock);
-    LOGI("instance %p destroyed", (void *)s);
-    free(s);
+    consumer_state_release(s);
 }
 
 JNIEXPORT void JNICALL
@@ -523,11 +696,18 @@ Java_com_wayshim_consumer_Native_nativeStart(
             s->wc_core, s->surface_control, s->window, w, h, dst_w, dst_h, hz, hdr_enabled);
         wc_set_output_scale(s->wc_core, (uint32_t)scale_120);
         wc_resize_output(s->wc_core, w, h, hz);
+        pthread_mutex_lock(&s->input_lock);
+        s->window_attached = true;
+        s->surface_epoch++;
+        uint64_t ready_epoch = s->surface_epoch;
+        pthread_mutex_unlock(&s->input_lock);
+        uint64_t target_id = s->instance_id;
         int32_t cpid = wc_get_client_pid(s->wc_core);
         if (cpid > 0) {
             wc_topapp_request_pid(s, (pid_t)cpid);
         }
         pthread_mutex_unlock(&s->lock);
+        wc_notify_surface_ready(s, target_id, true, ready_epoch);
         return;
     }
 
@@ -535,7 +715,7 @@ Java_com_wayshim_consumer_Native_nativeStart(
         audio_stop(s->audio);
         clipboard_bridge_stop(s->clipboard);
         wc_topapp_worker_stop(s);
-        wc_core_t *old_core = wc_detach_core_locked(s);
+        wc_core_t *old_core = wc_detach_core_locked(s, NULL);
         if (old_core) {
             wc_set_surface_control(old_core, NULL, NULL, 0, 0, 0, 0, 0, false);
             wc_stop(old_core);
@@ -568,6 +748,7 @@ Java_com_wayshim_consumer_Native_nativeStart(
      * race with NULL refs. */
     wc_update_callback_targets(s, env, clipboardTarget, activityTarget, false);
 
+    uint64_t ready_epoch = 0;
     {
         uint32_t w = 0, h = 0, dst_w = 0, dst_h = 0;
         wc_resolve_output_size(custom_w, custom_h, screen_w, screen_h,
@@ -619,14 +800,31 @@ Java_com_wayshim_consumer_Native_nativeStart(
             pthread_mutex_unlock(&s->lock);
             return;
         }
-        pthread_mutex_lock(&s->input_lock);
-        s->wc_core = new_core;
-        pthread_mutex_unlock(&s->input_lock);
-        snprintf(s->active_wc_socket, sizeof(s->active_wc_socket), "%s", target_sock);
         wc_set_surface_control(new_core, s->surface_control, s->window,
                                cfg.width_px, cfg.height_px, dst_w, dst_h, hz, hdr_enabled);
         wc_set_output_scale(new_core, (uint32_t)scale_120);
-        wc_start(new_core);
+        if (wc_start(new_core) != WC_OK) {
+            wc_set_surface_control(new_core, NULL, NULL, 0, 0, 0, 0, 0, false);
+            wc_destroy(new_core);
+            wc_topapp_worker_stop(s);
+            LOGE("wc_start failed for socket %s", target_sock);
+            if (hdr_enabled)
+                call_display_error(env, activityTarget, 2);
+            wc_release_surface_control(s);
+            if (s->window) {
+                ANativeWindow_release(s->window);
+                s->window = NULL;
+            }
+            pthread_mutex_unlock(&s->lock);
+            return;
+        }
+        pthread_mutex_lock(&s->input_lock);
+        s->wc_core = new_core;
+        s->window_attached = (s->window != NULL);
+        s->surface_epoch++;
+        ready_epoch = s->surface_epoch;
+        pthread_mutex_unlock(&s->input_lock);
+        snprintf(s->active_wc_socket, sizeof(s->active_wc_socket), "%s", target_sock);
     }
 
     /* Configure independent zero-polling audio, camera & clipboard sockets alongside wayland-*.
@@ -648,8 +846,11 @@ Java_com_wayshim_consumer_Native_nativeStart(
     }
     audio_start(s->audio, s->wc_core);
     clipboard_bridge_start(s->clipboard, s->wc_core);
+    bool ready = (s->window != NULL);
+    uint64_t target_id = s->instance_id;
 
     pthread_mutex_unlock(&s->lock);
+    wc_notify_surface_ready(s, target_id, ready, ready_epoch);
 }
 
 JNIEXPORT void JNICALL
@@ -661,6 +862,9 @@ Java_com_wayshim_consumer_Native_nativeStop(
     if (!s)
         return;
 
+    uint64_t target_id = s->instance_id;
+    uint64_t inv_epoch = 0;
+
     pthread_mutex_lock(&s->lock);
 
     audio_stop(s->audio);
@@ -670,7 +874,7 @@ Java_com_wayshim_consumer_Native_nativeStop(
 
     wc_cb_set_clip_listening(s, JNI_FALSE);
 
-    wc_core_t *old_core = wc_detach_core_locked(s);
+    wc_core_t *old_core = wc_detach_core_locked(s, &inv_epoch);
     if (old_core) {
         wc_set_surface_control(old_core, NULL, NULL, 0, 0, 0, 0, 0, false);
         wc_stop(old_core);
@@ -683,6 +887,8 @@ Java_com_wayshim_consumer_Native_nativeStop(
     }
 
     pthread_mutex_unlock(&s->lock);
+
+    wc_notify_invalidate_target(s, target_id, inv_epoch);
 }
 
 JNIEXPORT void JNICALL
@@ -695,6 +901,12 @@ Java_com_wayshim_consumer_Native_nativeDetachSurface(
         return;
 
     pthread_mutex_lock(&s->lock);
+    pthread_mutex_lock(&s->input_lock);
+    s->window_attached = false;
+    s->surface_epoch++;
+    uint64_t detach_epoch = s->surface_epoch;
+    pthread_mutex_unlock(&s->input_lock);
+    uint64_t target_id = s->instance_id;
     if (s->wc_core) {
         wc_set_surface_control(s->wc_core, NULL, NULL, 0, 0, 0, 0, 0,
                                s->active_hdr_enabled);
@@ -706,6 +918,7 @@ Java_com_wayshim_consumer_Native_nativeDetachSurface(
         s->window = NULL;
     }
     pthread_mutex_unlock(&s->lock);
+    wc_notify_surface_ready(s, target_id, false, detach_epoch);
 }
 
 JNIEXPORT void JNICALL

@@ -298,7 +298,7 @@ public class SettingsActivity extends Activity {
         if (source.isLightweightDirect()) {
             addPrefSwitchRow(settingsContent, R.string.immersive_auto_enter,
                     R.string.immersive_keyboard_pointer_auto_hint,
-                    ImmersiveInputController.KEY_AUTO_ENTER, true);
+                    AppSettingsStore.KEY_IMMERSIVE_AUTO_ENTER, true);
         } else {
             addPrefSwitchRow(settingsContent, R.string.immersive_switch, R.string.immersive_hint,
                     AppSettingsStore.KEY_IMMERSIVE_ENABLED, false);
@@ -310,7 +310,8 @@ public class SettingsActivity extends Activity {
         if (!source.isLightweightDirect()) {
             addPrefSwitchRow(settingsContent, R.string.immersive_hud_touch_switch,
                     R.string.immersive_hud_touch_hint,
-                    AppSettingsStore.KEY_IMMERSIVE_HUD_TOUCH, ImmersiveMode.DEFAULT_HUD_TOUCH);
+                    AppSettingsStore.KEY_IMMERSIVE_HUD_TOUCH,
+                    AppSettingsStore.DEFAULT_IMMERSIVE_HUD_TOUCH);
         }
         addSectionEndRule(settingsContent);
 

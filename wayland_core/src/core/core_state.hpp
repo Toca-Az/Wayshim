@@ -224,7 +224,6 @@ enum class CoreCommandType : uint8_t {
     kSetNativeWindow = 1,
     kResizeOutput = 2,
     kAdoptClientFd = 3,
-    kResetInput = 4,
     kStop = 5,
     kSetSurfaceControl = 6,
     kWatchFd = 7,

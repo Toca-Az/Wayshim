@@ -83,6 +83,11 @@ public final class WayshimRootHost {
         t.setDaemon(true);
         return t;
     });
+    private final Object gamepadLeaseLock = new Object();
+    private final ArrayList<Process> gamepadLeaseProcesses = new ArrayList<>();
+    private final ArrayList<java.io.OutputStream> gamepadLeaseStreams = new ArrayList<>();
+    private Thread gamepadHeartbeatThread;
+    private volatile boolean gamepadLeasesRunning = false;
 
     private WayshimRootHost(int expectedClientUid) {
         this(expectedClientUid, NATIVE_OPS);
@@ -284,10 +289,15 @@ public final class WayshimRootHost {
 
     void destroySession(long id) {
         SessionEntry removed;
+        boolean emptyAfter;
         synchronized (this) {
             removed = sessions.remove(id);
+            emptyAfter = sessions.isEmpty();
         }
         destroySessionEntry(removed);
+        if (emptyAfter && sessionOps == NATIVE_OPS) {
+            stopGamepadLeases();
+        }
     }
 
     boolean runWithSession(long id, LongConsumer action) {
@@ -316,6 +326,13 @@ public final class WayshimRootHost {
     }
 
     void shutdownAll() {
+        stopGamepadLeases();
+        if (sessionOps == NATIVE_OPS) {
+            try {
+                Native.nativePipelineStop();
+            } catch (Throwable ignored) {
+            }
+        }
         clipCallbackExecutor.shutdownNow();
         ArrayList<SessionEntry> snapshot = new ArrayList<>();
         synchronized (this) {
@@ -440,6 +457,48 @@ public final class WayshimRootHost {
         }
     }
 
+    /** Callback sink invoked by {@code input_pipeline_coord.c} on {@code binder_cb_thread}. */
+    private final class InputPipelineCallbackTarget {
+        @SuppressWarnings("unused")
+        public void onHudTouch(long sessionId, int action, int pointerId, float x, float y,
+                               int timeMsec, long layoutVersion,
+                               int pointerSeq, long streamGeneration) {
+            sendCallback(sessionId, WayshimHostBridge.CB_HUD_TOUCH, p -> {
+                p.writeInt(action);
+                p.writeInt(pointerId);
+                p.writeFloat(x);
+                p.writeFloat(y);
+                p.writeInt(timeMsec);
+                p.writeLong(layoutVersion);
+                p.writeInt(pointerSeq);
+                p.writeLong(streamGeneration);
+            });
+        }
+
+        @SuppressWarnings("unused")
+        public void onHudCancelAll(long sessionId, long cancelGeneration) {
+            sendCallback(sessionId, WayshimHostBridge.CB_HUD_TOUCH_CANCEL,
+                    p -> p.writeLong(cancelGeneration));
+        }
+
+        @SuppressWarnings("unused")
+        public void onLocalShortcut(long sessionId, int keycode) {
+            sendCallback(sessionId, WayshimHostBridge.CB_LOCAL_SHORTCUT,
+                    p -> p.writeInt(keycode));
+        }
+
+        @SuppressWarnings("unused")
+        public void onNativeInputState(long sessionId, int state, long targetId,
+                                       long surfaceEpoch, long layoutVersion) {
+            sendCallback(sessionId, WayshimHostBridge.CB_NATIVE_INPUT_STATE, p -> {
+                p.writeInt(state);
+                p.writeLong(targetId);
+                p.writeLong(surfaceEpoch);
+                p.writeLong(layoutVersion);
+            });
+        }
+    }
+
     private final class HostBinder extends Binder {
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
@@ -542,6 +601,11 @@ public final class WayshimRootHost {
                     case WayshimHostBridge.TX_SET_FOCUSED: {
                         boolean focused = data.readInt() != 0;
                         if (h != 0L) Native.nativeSetFocused(h, focused);
+                        reply.writeNoException();
+                        return true;
+                    }
+                    case WayshimHostBridge.TX_RESET_INPUT_STATE: {
+                        if (h != 0L) Native.nativeResetInputState(h);
                         reply.writeNoException();
                         return true;
                     }
@@ -693,11 +757,230 @@ public final class WayshimRootHost {
                         reply.writeNoException();
                         return true;
                     }
+                    case WayshimHostBridge.TX_SET_INPUT_TARGET: {
+                        boolean bind = data.readInt() != 0;
+                        if (bind && h != 0L) {
+                            Native.nativePipelineSetTarget(h, id);
+                        } else {
+                            Native.nativePipelineSetTarget(0L, 0L);
+                        }
+                        reply.writeNoException();
+                        return true;
+                    }
+                    case WayshimHostBridge.TX_SYNC_HUD_LAYOUT: {
+                        int rotation = data.readInt();
+                        float physW = data.readFloat();
+                        float physH = data.readFloat();
+                        float vpX = data.readFloat();
+                        float vpY = data.readFloat();
+                        float vpW = data.readFloat();
+                        float vpH = data.readFloat();
+                        float coreW = data.readFloat();
+                        float coreH = data.readFloat();
+                        boolean autoStretch = data.readInt() != 0;
+                        long layoutVersion = data.readLong();
+                        float[] hudRectsFlat = data.createFloatArray();
+                        Native.nativePipelineUpdateViewport(
+                                rotation, physW, physH,
+                                vpX, vpY, vpW, vpH,
+                                coreW, coreH, autoStretch,
+                                layoutVersion, hudRectsFlat);
+                        return true;
+                    }
+                    case WayshimHostBridge.TX_UPDATE_INPUT_PREFS: {
+                        boolean emaEnabled = data.readInt() != 0;
+                        float emaAlpha = data.readFloat();
+                        int[] shortcuts = data.createIntArray();
+                        Native.nativePipelineUpdatePrefs(emaEnabled, emaAlpha, shortcuts);
+                        return true;
+                    }
+                    case WayshimHostBridge.TX_PIPELINE_START: {
+                        boolean grabTouch = data.readInt() != 0;
+                        boolean grabPointer = data.readInt() != 0;
+                        boolean grabKeyboard = data.readInt() != 0;
+                        boolean emaEnabled = data.readInt() != 0;
+                        float emaAlpha = data.readFloat();
+                        boolean started = Native.nativePipelineStart(new InputPipelineCallbackTarget(),
+                                grabTouch, grabPointer, grabKeyboard,
+                                emaEnabled, emaAlpha);
+                        if (started && grabTouch) {
+                            startGamepadLeases();
+                        }
+                        reply.writeNoException();
+                        return true;
+                    }
+                    case WayshimHostBridge.TX_PIPELINE_STOP: {
+                        stopGamepadLeases();
+                        Native.nativePipelineStop();
+                        reply.writeNoException();
+                        return true;
+                    }
                     default:
                         return super.onTransact(code, data, reply, flags);
                 }
             } finally {
                 releaseSession(entry);
+            }
+        }
+    }
+
+    private void startGamepadLeases() {
+        if (sessionOps != NATIVE_OPS) {
+            return;
+        }
+        stopGamepadLeases();
+        String classpath = System.getenv("CLASSPATH");
+        if (classpath == null || classpath.isEmpty()) {
+            Log.e(TAG, "Cannot start GamepadInputLease: CLASSPATH is unset");
+            return;
+        }
+        try {
+            Class<?> sm = Class.forName("android.os.ServiceManager");
+            IBinder inputBinder = (IBinder) sm.getDeclaredMethod("getService", String.class)
+                    .invoke(null, "input");
+            if (inputBinder == null) {
+                Log.e(TAG, "Cannot start GamepadInputLease: input service unavailable");
+                return;
+            }
+            Class<?> stub = Class.forName("android.hardware.input.IInputManager$Stub");
+            Object im = stub.getDeclaredMethod("asInterface", IBinder.class).invoke(null, inputBinder);
+            Class<?> api = Class.forName("android.hardware.input.IInputManager");
+            int[] ids = (int[]) api.getMethod("getInputDeviceIds").invoke(im);
+            if (ids == null || ids.length == 0) {
+                return;
+            }
+            Method getDevice = api.getMethod("getInputDevice", int.class);
+            ArrayList<Process> startedProcs = new ArrayList<>();
+            ArrayList<java.io.OutputStream> startedStreams = new ArrayList<>();
+            for (int devId : ids) {
+                android.view.InputDevice dev = (android.view.InputDevice) getDevice.invoke(im, devId);
+                if (dev == null || dev.isVirtual()) {
+                    continue;
+                }
+                String name = dev.getName();
+                int vid = dev.getVendorId();
+                int pid = dev.getProductId();
+                if (!GamepadDeviceIdentity.matches(name, vid, pid, dev)) {
+                    continue;
+                }
+                String vidHex = String.format(java.util.Locale.US, "%04x", vid & 0xffff);
+                String pidHex = String.format(java.util.Locale.US, "%04x", pid & 0xffff);
+                ProcessBuilder pb = new ProcessBuilder(
+                        "/system/bin/app_process", "/system/bin",
+                        GamepadInputLease.class.getName(),
+                        "--device-id", String.valueOf(devId),
+                        name, vidHex, pidHex);
+                pb.environment().put("CLASSPATH", classpath);
+                Process proc = pb.start();
+                boolean acked = awaitLeaseAck(proc, devId);
+                if (acked) {
+                    startedProcs.add(proc);
+                    startedStreams.add(proc.getOutputStream());
+                    Log.i(TAG, "Started GamepadInputLease for deviceId=" + devId + " name=" + name);
+                } else {
+                    Log.e(TAG, "GamepadInputLease failed to ack for deviceId=" + devId + " name=" + name);
+                    proc.destroyForcibly();
+                }
+            }
+            if (!startedProcs.isEmpty()) {
+                synchronized (gamepadLeaseLock) {
+                    gamepadLeaseProcesses.addAll(startedProcs);
+                    gamepadLeaseStreams.addAll(startedStreams);
+                    gamepadLeasesRunning = true;
+                    gamepadHeartbeatThread = new Thread(this::runGamepadLeaseHeartbeat, "WayshimGamepadBeat");
+                    gamepadHeartbeatThread.setDaemon(true);
+                    gamepadHeartbeatThread.start();
+                }
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to enumerate/start GamepadInputLease", t);
+        }
+    }
+
+    private static boolean awaitLeaseAck(Process proc, int devId) {
+        java.util.concurrent.CompletableFuture<Integer> ack =
+                java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try {
+                        return proc.getInputStream().read();
+                    } catch (Throwable t) {
+                        return -1;
+                    }
+                });
+        try {
+            Integer b = ack.get(3000L, java.util.concurrent.TimeUnit.MILLISECONDS);
+            return b != null && b == 1;
+        } catch (Throwable t) {
+            Log.e(TAG, "Timed out waiting for GamepadInputLease ack deviceId=" + devId, t);
+            return false;
+        }
+    }
+
+    private void runGamepadLeaseHeartbeat() {
+        while (gamepadLeasesRunning) {
+            try {
+                Thread.sleep(1500L);
+            } catch (InterruptedException e) {
+                if (!gamepadLeasesRunning) {
+                    break;
+                }
+            }
+            if (!gamepadLeasesRunning) {
+                break;
+            }
+            synchronized (gamepadLeaseLock) {
+                for (int i = gamepadLeaseStreams.size() - 1; i >= 0; i--) {
+                    java.io.OutputStream out = gamepadLeaseStreams.get(i);
+                    try {
+                        out.write('H');
+                        out.flush();
+                    } catch (Throwable t) {
+                        Log.w(TAG, "GamepadInputLease heartbeat failed; dropping stream", t);
+                        gamepadLeaseStreams.remove(i);
+                        Process p = gamepadLeaseProcesses.remove(i);
+                        p.destroyForcibly();
+                    }
+                }
+                if (gamepadLeaseStreams.isEmpty()) {
+                    gamepadLeasesRunning = false;
+                }
+            }
+        }
+    }
+
+    private void stopGamepadLeases() {
+        ArrayList<Process> procs;
+        ArrayList<java.io.OutputStream> streams;
+        Thread beat;
+        synchronized (gamepadLeaseLock) {
+            gamepadLeasesRunning = false;
+            beat = gamepadHeartbeatThread;
+            gamepadHeartbeatThread = null;
+            procs = new ArrayList<>(gamepadLeaseProcesses);
+            streams = new ArrayList<>(gamepadLeaseStreams);
+            gamepadLeaseProcesses.clear();
+            gamepadLeaseStreams.clear();
+        }
+        if (beat != null) {
+            beat.interrupt();
+        }
+        for (int i = 0; i < streams.size(); i++) {
+            try {
+                java.io.OutputStream out = streams.get(i);
+                out.write('R');
+                out.flush();
+                out.close();
+            } catch (Throwable ignored) {
+            }
+        }
+        for (int i = 0; i < procs.size(); i++) {
+            Process p = procs.get(i);
+            try {
+                if (!p.waitFor(500L, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    p.destroyForcibly();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                p.destroyForcibly();
             }
         }
     }

@@ -423,6 +423,20 @@ void TabletManager::on_client_disconnected() noexcept {
     if (impl_ == nullptr) {
         return;
     }
+    for (auto& e : impl_->seats) {
+        if (e.pen_tool_res != nullptr) {
+            wl_resource_set_user_data(e.pen_tool_res, nullptr);
+        }
+        if (e.eraser_tool_res != nullptr) {
+            wl_resource_set_user_data(e.eraser_tool_res, nullptr);
+        }
+        if (e.tablet_res != nullptr) {
+            wl_resource_set_user_data(e.tablet_res, nullptr);
+        }
+        if (e.seat_res != nullptr) {
+            wl_resource_set_user_data(e.seat_res, nullptr);
+        }
+    }
     impl_->seats.clear();
     impl_->focused_surface.reset();
     impl_->in_proximity = false;

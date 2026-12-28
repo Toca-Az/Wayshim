@@ -116,17 +116,16 @@ public class MainActivity extends Activity
             displayRotation = d.getRotation();
     }
 
-    // Called from native on_fallback (display transport dropped). Always
-    // enqueue the UI work: this can be called inline from push_input_event while a
-    // sender holds input_lock, and cancelAll sends back through that same lock.
-    public void onFallback(){
-        Log.w(TAG, "display transport fallback");
+    // Called from native on_client_disconnected (Wayland client dropped).
+    public void onClientDisconnected() {
+        Log.w(TAG, "Wayland client disconnected");
         lifecycleHandler.post(() -> {
-            // The producer connection is gone: every consumer var regresses to 0.
-            // The producer resends the current value once it reconnects.
             releaseAllForwardedKeys();
             inputBridge.releaseAllMouseButtons();
             inputBridge.releaseScreenTouches();
+            if (hudTouchAssembler != null) {
+                hudTouchAssembler.cancelAllLocal();
+            }
             inputBridge.tabletBridge.resetIdentitySession();
             pointerController.resetCaptureMouseForced();
             if (mRoot != null)
@@ -171,10 +170,7 @@ public class MainActivity extends Activity
                 }
                 n.setFocused(false);
             }
-            if (hudTouchAssembler != null) {
-                hudTouchAssembler.cancelAllLocal();
-            }
-            inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
+            cancelLocalTouchAndTablet();
             inputBridge.releaseAllMouseButtons();
         }
         Clipboard cb = getClipboard();
@@ -207,11 +203,15 @@ public class MainActivity extends Activity
         }
     }
 
-    private void detachNativeSurface() {
-        inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
+    private void cancelLocalTouchAndTablet() {
         if (hudTouchAssembler != null) {
             hudTouchAssembler.cancelAllLocal();
         }
+        inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
+    }
+
+    private void detachNativeSurface() {
+        cancelLocalTouchAndTablet();
         if (sessionController != null) {
             sessionController.detachNativeSurface();
         }
@@ -219,10 +219,7 @@ public class MainActivity extends Activity
     }
 
     private void stopDisplaySession() {
-        inputBridge.tabletBridge.cancelAll(SystemClock.uptimeMillis());
-        if (hudTouchAssembler != null) {
-            hudTouchAssembler.cancelAllLocal();
-        }
+        cancelLocalTouchAndTablet();
         if (sessionController != null) {
             sessionController.stopDisplaySession();
         }
@@ -435,9 +432,9 @@ public class MainActivity extends Activity
      * screen pixels and do not depend on the pad's own coordinate range, so that
      * instance's recognized motion is dropped rather than applied twice.
      */
-    /** Called from the native event thread when the producer sets a consumer var. */
-    public void nativeSetConsumerVar(int var, int value) {
-        pointerController.onConsumerVar(var, value);
+    /** Called when the Wayland compositor toggles pointer-constraints-unstable-v1. */
+    public void onPointerConstraintChanged(boolean active) {
+        pointerController.onPointerConstraintChanged(active);
     }
 
     private void setupMediaAudio() {
@@ -600,7 +597,6 @@ public class MainActivity extends Activity
         if (sessionController != null) {
             sessionController.unbind();
         }
-        mMediaHelper.resetCameraFlag();
         super.onDestroy();
     }
 
@@ -898,9 +894,5 @@ public class MainActivity extends Activity
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         return keyDispatcher.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event);
-    }
-
-    public void releaseForwardedKeys() {
-        releaseAllForwardedKeys();
     }
 }

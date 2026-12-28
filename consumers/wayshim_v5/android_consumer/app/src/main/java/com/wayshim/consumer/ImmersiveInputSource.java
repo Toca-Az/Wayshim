@@ -35,14 +35,6 @@ enum ImmersiveInputSource {
         return this == KEYBOARD_AND_POINTER;
     }
 
-    String helperArgument() {
-        return this == KEYBOARD_AND_POINTER ? "source=keyboard_pointer" : "source=physical";
-    }
-
-    boolean allowsUnboundToggle() {
-        return isLightweightDirect();
-    }
-
     static final String KEY_PREFERENCE = "immersive_input_source";
 
     /** Index into {@code R.array.immersive_source_options}. */
@@ -73,41 +65,5 @@ enum ImmersiveInputSource {
     static ImmersiveInputSource read(SharedPreferences preferences) {
         return fromPreference(preferences == null ? null
                 : preferences.getString(KEY_PREFERENCE, null));
-    }
-
-    // ---- direct-source node selection -------------------------------------
-
-    /** Whether the direct source picks nodes itself instead of using the list. */
-    static final String KEY_AUTO = "immersive_input_auto";
-
-    /** The saved node list, comma separated, in the legacy grammar. */
-    static final String KEY_NODES = "immersive_input_nodes";
-
-    /**
-     * Missing means automatic, so an install that predates this preference keeps
-     * taking whatever the helper finds — the behaviour it already had.
-     */
-    static boolean isAutomatic(SharedPreferences preferences) {
-        return preferences == null || preferences.getBoolean(KEY_AUTO, true);
-    }
-
-    /**
-     * The saved node list as written. Not validated here: the resolver decides
-     * what the list means and whether it can be honoured, and it never rewrites
-     * what the user saved.
-     */
-    static Set<String> savedNodes(SharedPreferences preferences) {
-        Set<String> nodes = new LinkedHashSet<>();
-        if (preferences == null)
-            return nodes;
-        String raw = preferences.getString(KEY_NODES, "");
-        if (raw == null)
-            return nodes;
-        for (String part : raw.split(",")) {
-            String node = part.trim();
-            if (!node.isEmpty())
-                nodes.add(node);
-        }
-        return nodes;
     }
 }

@@ -51,10 +51,6 @@ final class MainActivityMediaHelper {
         }
     }
 
-    void resetCameraFlag() {
-        // Process-wide camera lifecycle is owned by CameraServices and DisplaySessionService.
-    }
-
     void applyCameraState(Activity act, AppSettingsStore store, String waylandSocketPath) {
         boolean want = store.isCameraEnabled();
         if (!want) {

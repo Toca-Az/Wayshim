@@ -294,7 +294,7 @@ final class WayshimHostClient {
             t.clipAssembler.clear();
         }
         for (Native.ActivityCallbacks act : targets) {
-            act.onFallback();
+            act.onClientDisconnected();
         }
         HostDeathListener listener = deathListener;
         if (listener != null) {
@@ -334,9 +334,9 @@ final class WayshimHostClient {
                     if (r != null) r.run();
                     return true;
                 }
-                case WayshimHostBridge.CB_ON_FALLBACK: {
+                case WayshimHostBridge.CB_ON_CLIENT_DISCONNECTED: {
                     Native.ActivityCallbacks act = targets.activityTarget;
-                    if (act != null) act.onFallback();
+                    if (act != null) act.onClientDisconnected();
                     return true;
                 }
                 case WayshimHostBridge.CB_ON_DISPLAY_ERROR: {
@@ -345,11 +345,10 @@ final class WayshimHostClient {
                     if (act != null) act.onDisplayError(err);
                     return true;
                 }
-                case WayshimHostBridge.CB_SET_CONSUMER_VAR: {
-                    int var = data.readInt();
-                    int val = data.readInt();
+                case WayshimHostBridge.CB_POINTER_CONSTRAINT: {
+                    boolean active = data.readInt() != 0;
                     Native.ActivityCallbacks act = targets.activityTarget;
-                    if (act != null) act.nativeSetConsumerVar(var, val);
+                    if (act != null) act.onPointerConstraintChanged(active);
                     return true;
                 }
                 case WayshimHostBridge.CB_CLIP_LISTENING: {

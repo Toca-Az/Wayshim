@@ -438,8 +438,8 @@ public final class WayshimRootHost {
         }
 
         @SuppressWarnings("unused")
-        public void onFallback() {
-            sendCallback(sessionId, WayshimHostBridge.CB_ON_FALLBACK, null);
+        public void onClientDisconnected() {
+            sendCallback(sessionId, WayshimHostBridge.CB_ON_CLIENT_DISCONNECTED, null);
         }
 
         @SuppressWarnings("unused")
@@ -449,11 +449,9 @@ public final class WayshimRootHost {
         }
 
         @SuppressWarnings("unused")
-        public void nativeSetConsumerVar(int var, int value) {
-            sendCallback(sessionId, WayshimHostBridge.CB_SET_CONSUMER_VAR, p -> {
-                p.writeInt(var);
-                p.writeInt(value);
-            });
+        public void onPointerConstraintChanged(boolean active) {
+            sendCallback(sessionId, WayshimHostBridge.CB_POINTER_CONSTRAINT,
+                    p -> p.writeInt(active ? 1 : 0));
         }
     }
 
@@ -536,17 +534,13 @@ public final class WayshimRootHost {
                 switch (code) {
                     case WayshimHostBridge.TX_CONFIGURE: {
                         String socketPath = data.readString();
-                        boolean useRoot = data.readInt() != 0;
-                        String helperPath = data.readString();
-                        String bridgePath = data.readString();
                         boolean topAppEnable = data.readInt() != 0;
                         String topAppPath = data.readString();
                         String topAppStops = data.readString();
                         boolean hdrEnabled = data.readInt() != 0;
-                        boolean hdr10Supported = data.readInt() != 0;
                         if (h != 0L) {
-                            Native.nativeConfigure(h, socketPath, useRoot, helperPath, bridgePath,
-                                    topAppEnable, topAppPath, topAppStops, hdrEnabled, hdr10Supported);
+                            Native.nativeConfigure(h, socketPath,
+                                    topAppEnable, topAppPath, topAppStops, hdrEnabled);
                         }
                         reply.writeNoException();
                         return true;

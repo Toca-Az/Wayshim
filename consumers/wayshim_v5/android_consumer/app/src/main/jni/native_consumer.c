@@ -61,16 +61,22 @@ static void wc_ensure_parent_dir(const char *path)
     (void)chmod(tmp, 0777);
 }
 
-static void wc_resolve_socket_path(struct consumer_state *s, char *out, size_t out_size);
+static bool wc_resolve_socket_path(struct consumer_state *s, char *out, size_t out_size);
 
-static void wc_compute_aux_sockets(struct consumer_state *s,
+static bool wc_compute_aux_sockets(struct consumer_state *s,
                                    char *audio_sock, size_t audio_sz,
                                    char *cam_sock, size_t cam_sz,
                                    char *clip_sock, size_t clip_sz,
                                    bool *out_has_suffix)
 {
     char wl_sock[256];
-    wc_resolve_socket_path(s, wl_sock, sizeof(wl_sock));
+    if (!wc_resolve_socket_path(s, wl_sock, sizeof(wl_sock))) {
+        if (audio_sock && audio_sz > 0) audio_sock[0] = '\0';
+        if (cam_sock && cam_sz > 0) cam_sock[0] = '\0';
+        if (clip_sock && clip_sz > 0) clip_sock[0] = '\0';
+        if (out_has_suffix) *out_has_suffix = false;
+        return false;
+    }
     const char *slash = strrchr(wl_sock, '/');
     const char *base = slash ? (slash + 1) : wl_sock;
     const char *suffix = NULL;
@@ -98,35 +104,24 @@ static void wc_compute_aux_sockets(struct consumer_state *s,
             snprintf(clip_sock, clip_sz, "%.*s/wayshim-clipboard.sock",
                      dir_len, wl_sock);
         }
-    } else {
-        snprintf(audio_sock, audio_sz, "/data/local/tmp/wayshim-audio.sock");
-        snprintf(cam_sock, cam_sz, "/data/local/tmp/wayshim-camera.sock");
-        snprintf(clip_sock, clip_sz, "/data/local/tmp/wayshim-clipboard.sock");
+        return true;
     }
+    return false;
 }
 
-static void wc_resolve_socket_path(struct consumer_state *s, char *out, size_t out_size)
+static bool wc_resolve_socket_path(struct consumer_state *s, char *out, size_t out_size)
 {
+    if (!s || !out || out_size == 0)
+        return false;
     pthread_mutex_lock(&s->cfg_lock);
-    if (s->cfg_socket_path[0] != '\0' && strstr(s->cfg_socket_path, "wayland") != NULL) {
+    bool ok = is_valid_unix_socket_path(s->cfg_socket_path, out_size);
+    if (ok) {
         snprintf(out, out_size, "%s", s->cfg_socket_path);
-        pthread_mutex_unlock(&s->cfg_lock);
-        return;
-    }
-    if (s->cfg_bridge_path[0] != '\0') {
-        const char *slash = strrchr(s->cfg_bridge_path, '/');
-        if (slash && slash > s->cfg_bridge_path) {
-            size_t dir_len = (size_t)(slash - s->cfg_bridge_path);
-            if (dir_len + sizeof("/wayland-0") < out_size) {
-                memcpy(out, s->cfg_bridge_path, dir_len);
-                memcpy(out + dir_len, "/wayland-0", sizeof("/wayland-0"));
-                pthread_mutex_unlock(&s->cfg_lock);
-                return;
-            }
-        }
+    } else {
+        out[0] = '\0';
     }
     pthread_mutex_unlock(&s->cfg_lock);
-    snprintf(out, out_size, "%s", DEFAULT_WAYLAND_SOCKET);
+    return ok;
 }
 
 void wc_post_input_locked(struct consumer_state *s, const wc_input_event_t *ev)
@@ -352,7 +347,7 @@ Java_com_wayshim_consumer_Native_nativeCreate(JNIEnv *env, jclass clazz)
     pthread_mutex_init(&s->topapp_lock, NULL);
     pthread_mutex_init(&s->cb_lock, NULL);
     pthread_cond_init(&s->topapp_cv, NULL);
-    snprintf(s->cfg_socket_path, sizeof(s->cfg_socket_path), "%s", DEFAULT_WAYLAND_SOCKET);
+    s->cfg_socket_path[0] = '\0';
     s->audio = audio_create();
     s->clipboard = clipboard_bridge_create(wc_cb_clipboard_text,
                                            wc_cb_clip_connected,
@@ -464,22 +459,32 @@ Java_com_wayshim_consumer_Native_nativeSetFocused(
 
 JNIEXPORT void JNICALL
 Java_com_wayshim_consumer_Native_nativeConfigure(
-    JNIEnv *env, jclass clazz, jlong handle, jstring socketPath, jboolean useRoot,
-    jstring helperPath, jstring bridgePath, jboolean topappEnable, jstring topappPath,
-    jstring topappStops, jboolean hdrEnabled, jboolean hdr10Supported)
+    JNIEnv *env, jclass clazz, jlong handle, jstring socketPath,
+    jboolean topappEnable, jstring topappPath, jstring topappStops,
+    jboolean hdrEnabled)
 {
-    (void)clazz; (void)useRoot; (void)helperPath;
+    (void)clazz;
     struct consumer_state *s = STATE(handle);
     if (!s)
         return;
     pthread_mutex_lock(&s->cfg_lock);
-    char tmp[sizeof(s->cfg_socket_path)];
-    copy_jstring(env, socketPath, tmp, sizeof(tmp));
-    if (tmp[0] != '\0')
-        snprintf(s->cfg_socket_path, sizeof(s->cfg_socket_path), "%s", tmp);
+    s->cfg_socket_path[0] = '\0';
+    if (socketPath) {
+        const char *utf = (*env)->GetStringUTFChars(env, socketPath, NULL);
+        if (utf) {
+            size_t utf_len = strlen(utf);
+            if (utf_len > 0 && utf_len < sizeof(s->cfg_socket_path) &&
+                is_valid_unix_socket_path(utf, sizeof(s->cfg_socket_path))) {
+                memcpy(s->cfg_socket_path, utf, utf_len + 1);
+            } else {
+                LOGE("rejected invalid socket_path (len=%zu)", utf_len);
+            }
+            (*env)->ReleaseStringUTFChars(env, socketPath, utf);
+        }
+    } else {
+        LOGE("rejected NULL socket_path");
+    }
     s->cfg_hdr_enabled = (hdrEnabled == JNI_TRUE);
-    s->cfg_hdr10_supported = (hdr10Supported == JNI_TRUE);
-    copy_jstring(env, bridgePath, s->cfg_bridge_path, sizeof(s->cfg_bridge_path));
     s->cfg_topapp_enable = (topappEnable == JNI_TRUE);
     copy_jstring(env, topappPath, s->cfg_topapp_path, sizeof(s->cfg_topapp_path));
     copy_jstring(env, topappStops, s->cfg_topapp_stops, sizeof(s->cfg_topapp_stops));
@@ -487,8 +492,8 @@ Java_com_wayshim_consumer_Native_nativeConfigure(
         LOGE("rejected unsafe topapp_stops spec");
         s->cfg_topapp_stops[0] = '\0';
     }
-    LOGI("configured: socket=%s bridge=%s topapp=%d stops=%s",
-         s->cfg_socket_path, s->cfg_bridge_path,
+    LOGI("configured: socket=%s topapp=%d stops=%s",
+         s->cfg_socket_path,
          s->cfg_topapp_enable, s->cfg_topapp_stops);
     pthread_mutex_unlock(&s->cfg_lock);
 }
@@ -636,7 +641,6 @@ Java_com_wayshim_consumer_Native_nativeStart(
 
     pthread_mutex_lock(&s->cfg_lock);
     bool hdr_enabled = s->cfg_hdr_enabled;
-    bool hdr10_supported = s->cfg_hdr10_supported;
     int custom_w = s->cfg_custom_width;
     int custom_h = s->cfg_custom_height;
     int scale_120 = s->cfg_scale_120 > 0 ? s->cfg_scale_120 : 120;
@@ -647,16 +651,15 @@ Java_com_wayshim_consumer_Native_nativeStart(
     memcpy(s->topapp_run_stops, s->cfg_topapp_stops, sizeof(s->topapp_run_stops));
     pthread_mutex_unlock(&s->cfg_lock);
 
-    if (hdr_enabled && !hdr10_supported) {
-        call_display_error(env, activityTarget, 1);
+    char target_sock[256];
+    if (!wc_resolve_socket_path(s, target_sock, sizeof(target_sock))) {
+        LOGE("nativeStart: invalid or unconfigured socket path");
+        call_display_error(env, activityTarget, 2);
         return;
     }
 
     pthread_mutex_lock(&s->lock);
     s->motion_has_last = false;
-
-    char target_sock[256];
-    wc_resolve_socket_path(s, target_sock, sizeof(target_sock));
 
     /* In-place surface / split-screen / freeform resize for active wayland_core:
      * keep the Wayland display socket and connected compositor/apps alive instead
@@ -835,9 +838,25 @@ Java_com_wayshim_consumer_Native_nativeStart(
         char cam_sock[256];
         char clip_sock[256];
         bool has_suffix = false;
-        wc_compute_aux_sockets(s, audio_sock, sizeof(audio_sock),
-                               cam_sock, sizeof(cam_sock),
-                               clip_sock, sizeof(clip_sock), &has_suffix);
+        if (!wc_compute_aux_sockets(s, audio_sock, sizeof(audio_sock),
+                                    cam_sock, sizeof(cam_sock),
+                                    clip_sock, sizeof(clip_sock), &has_suffix)) {
+            LOGE("nativeStart: failed to derive auxiliary socket paths for %s", target_sock);
+            call_display_error(env, activityTarget, 2);
+            wc_core_t *bad_core = wc_detach_core_locked(s, NULL);
+            if (bad_core) {
+                wc_set_surface_control(bad_core, NULL, NULL, 0, 0, 0, 0, 0, false);
+                wc_stop(bad_core);
+                wc_destroy(bad_core);
+            }
+            wc_release_surface_control(s);
+            if (s->window) {
+                ANativeWindow_release(s->window);
+                s->window = NULL;
+            }
+            pthread_mutex_unlock(&s->lock);
+            return;
+        }
         audio_set_socket_path(s->audio, audio_sock);
         clipboard_bridge_set_socket_path(s->clipboard, clip_sock);
         if (!has_suffix && (s->window != NULL || s->is_focused)) {

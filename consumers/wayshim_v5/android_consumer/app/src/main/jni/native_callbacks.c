@@ -75,7 +75,7 @@ static jobject wc_dup_clipboard_ref(struct consumer_state *s, JNIEnv *env)
     return ref;
 }
 
-static void wc_cb_call_consumer_var(struct consumer_state *s, int var, int value)
+static void wc_cb_pointer_constraint_changed(struct consumer_state *s, bool active)
 {
     if (!s)
         return;
@@ -87,9 +87,9 @@ static void wc_cb_call_consumer_var(struct consumer_state *s, int var, int value
     if (activity) {
         jclass cls = (*env)->GetObjectClass(env, activity);
         if (cls) {
-            jmethodID mid = (*env)->GetMethodID(env, cls, "nativeSetConsumerVar", "(II)V");
+            jmethodID mid = (*env)->GetMethodID(env, cls, "onPointerConstraintChanged", "(Z)V");
             if (mid)
-                (*env)->CallVoidMethod(env, activity, mid, (jint)var, (jint)value);
+                (*env)->CallVoidMethod(env, activity, mid, (jboolean)(active ? JNI_TRUE : JNI_FALSE));
             (*env)->DeleteLocalRef(env, cls);
         }
         (*env)->DeleteLocalRef(env, activity);
@@ -170,7 +170,7 @@ void wc_cb_client_connected(void *userdata, uint64_t session_id)
     wc_cb_notify_state_changed(s);
 }
 
-static void wc_cb_call_on_fallback(struct consumer_state *s)
+static void wc_cb_client_disconnected_notify(struct consumer_state *s)
 {
     if (!s)
         return;
@@ -182,7 +182,7 @@ static void wc_cb_call_on_fallback(struct consumer_state *s)
     if (activity) {
         jclass cls = (*env)->GetObjectClass(env, activity);
         if (cls) {
-            jmethodID mid = (*env)->GetMethodID(env, cls, "onFallback", "()V");
+            jmethodID mid = (*env)->GetMethodID(env, cls, "onClientDisconnected", "()V");
             if (mid)
                 (*env)->CallVoidMethod(env, activity, mid);
             (*env)->DeleteLocalRef(env, cls);
@@ -207,8 +207,7 @@ void wc_cb_client_disconnected(void *userdata, uint64_t session_id,
     pthread_mutex_unlock(&s->input_lock);
 
     wc_topapp_request_pid(s, 0);
-    wc_cb_call_consumer_var(s, CONSUMER_VAR_CAPTURE_MOUSE, 0);
-    wc_cb_call_on_fallback(s);
+    wc_cb_client_disconnected_notify(s);
     wc_cb_set_clip_listening(s, JNI_FALSE);
     wc_cb_notify_state_changed(s);
 }
@@ -223,7 +222,7 @@ void wc_cb_pointer_constraint(void *userdata, bool active)
 {
     struct consumer_state *s = (struct consumer_state *)userdata;
     LOGI("wayland_core: pointer constraint %s", active ? "ACTIVE" : "RELEASED");
-    wc_cb_call_consumer_var(s, CONSUMER_VAR_CAPTURE_MOUSE, active ? 1 : 0);
+    wc_cb_pointer_constraint_changed(s, active);
 }
 
 void wc_cb_text_input_state(void *userdata, bool active)

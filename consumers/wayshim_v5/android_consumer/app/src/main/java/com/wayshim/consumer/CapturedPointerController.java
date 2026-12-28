@@ -15,8 +15,6 @@ import android.view.View;
  * tracking.
  */
 final class CapturedPointerController {
-    private static final int CONSUMER_VAR_CAPTURE_MOUSE = 1;
-
     private final Context context;
     private final DisplayViewport viewport;
     private final DisplaySessionController sessionController;
@@ -106,14 +104,12 @@ final class CapturedPointerController {
         return !directPointers && (pointerCaptureEnabled || captureMouseForced);
     }
 
-    void onConsumerVar(int var, int value) {
+    void onPointerConstraintChanged(boolean active) {
         uiHandler.post(() -> {
-            if (var == CONSUMER_VAR_CAPTURE_MOUSE) {
-                captureMouseForced = (value != 0);
-                View root = viewport.getRoot();
-                if (root != null)
-                    root.post(this::syncPointerCapture);
-            }
+            captureMouseForced = active;
+            View root = viewport.getRoot();
+            if (root != null)
+                root.post(this::syncPointerCapture);
         });
     }
 

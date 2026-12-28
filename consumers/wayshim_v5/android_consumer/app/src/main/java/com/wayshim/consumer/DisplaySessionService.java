@@ -403,15 +403,10 @@ public final class DisplaySessionService extends Service {
         if (ctx == null || store == null || handle == null) {
             return;
         }
-        boolean useRoot = store.isUseRoot();
-        String helperPath = ctx.getApplicationInfo().nativeLibraryDir + "/libfdhelper.so";
-        String bridgePath = ctx.getCacheDir().getAbsolutePath() + "/wayshim_fdbridge.sock";
         boolean topApp = store.isTopAppScheduling();
         String topAppStops = store.getTopAppStops();
         String topAppPath = ctx.getApplicationInfo().nativeLibraryDir + "/libsettopapp.so";
-        boolean hdrEnabled = store.isHdrEnabled();
-        handle.configure(socketPath, useRoot, helperPath, bridgePath,
-                topApp, topAppPath, topAppStops, hdrEnabled, false);
+        handle.configure(socketPath, topApp, topAppPath, topAppStops, false);
         handle.setCustomResolution(store.getCustomWidth(), store.getCustomHeight());
         handle.setDisplayScale(store.getDisplayScale120());
     }

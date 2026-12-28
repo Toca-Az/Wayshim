@@ -25,9 +25,9 @@ final class WayshimHostBridge {
 
     // Host -> Client (App) callbacks
     static final int CB_STATE_RUN = IBinder.FIRST_CALL_TRANSACTION + 1;
-    static final int CB_ON_FALLBACK = IBinder.FIRST_CALL_TRANSACTION + 2;
+    static final int CB_ON_CLIENT_DISCONNECTED = IBinder.FIRST_CALL_TRANSACTION + 2;
     static final int CB_ON_DISPLAY_ERROR = IBinder.FIRST_CALL_TRANSACTION + 3;
-    static final int CB_SET_CONSUMER_VAR = IBinder.FIRST_CALL_TRANSACTION + 4;
+    static final int CB_POINTER_CONSTRAINT = IBinder.FIRST_CALL_TRANSACTION + 4;
     static final int CB_CLIP_LISTENING = IBinder.FIRST_CALL_TRANSACTION + 5;
     static final int CB_CLIP_UTF8 = IBinder.FIRST_CALL_TRANSACTION + 6;
     static final int CB_CLIP_UTF8_CHUNK = IBinder.FIRST_CALL_TRANSACTION + 7;

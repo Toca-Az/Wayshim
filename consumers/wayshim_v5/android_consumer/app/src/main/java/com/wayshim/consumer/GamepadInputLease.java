@@ -26,7 +26,7 @@ public final class GamepadInputLease {
     private static final int TIMEOUT_MS = 6000;
 
     private final Object input;
-    private final Method getDevice, getDeviceIds, isEnabled, enable, disable;
+    private final Method getDevice, isEnabled, enable, disable;
     private final int deviceId;
     private final String descriptor;
     private final String devicePath;
@@ -35,32 +35,17 @@ public final class GamepadInputLease {
     private final LocalServerSocket owner;
     private boolean restore;
     private boolean closing;
-    private final boolean byDeviceId;
 
     private GamepadInputLease(String[] args) throws Exception {
-        byDeviceId = args.length == 5 && "--device-id".equals(args[0]);
-        if (!byDeviceId && args.length != 4)
+        if (args.length != 5 || !"--device-id".equals(args[0]))
             throw new IllegalArgumentException(
-                    "expected path, name, vendor id and product id (or --device-id)");
-        final int explicitDeviceId;
-        final String vidHex;
-        final String pidHex;
-        if (byDeviceId) {
-            explicitDeviceId = Integer.parseInt(args[1]);
-            devicePath = "android-input:" + explicitDeviceId;
-            deviceName = args[2];
-            vidHex = args[3];
-            pidHex = args[4];
-        } else {
-            explicitDeviceId = -1;
-            devicePath = args[0];
-            deviceName = args[1];
-            vidHex = args[2];
-            pidHex = args[3];
-            if (devicePath == null || !devicePath.matches("/dev/input/event[0-9]+"))
-                throw new IllegalArgumentException("Invalid evdev controller path");
-        }
-        if (deviceName == null || deviceName.isEmpty()
+                    "expected --device-id <deviceId> <name> <vidHex> <pidHex>");
+        deviceId = Integer.parseInt(args[1]);
+        devicePath = "android-input:" + deviceId;
+        deviceName = args[2];
+        String vidHex = args[3];
+        String pidHex = args[4];
+        if (deviceId < 0 || deviceName == null || deviceName.isEmpty()
                 || !vidHex.matches("[0-9a-fA-F]{4}")
                 || !pidHex.matches("[0-9a-fA-F]{4}"))
             throw new IllegalArgumentException("Invalid evdev controller identity");
@@ -76,7 +61,6 @@ public final class GamepadInputLease {
         input = stub.getDeclaredMethod("asInterface", IBinder.class).invoke(null, binder);
         Class<?> api = Class.forName("android.hardware.input.IInputManager");
         getDevice = api.getMethod("getInputDevice", int.class);
-        getDeviceIds = api.getMethod("getInputDeviceIds");
         Method isEnabledMethod = null;
         try {
             isEnabledMethod = api.getMethod("isInputDeviceEnabled", int.class);
@@ -86,10 +70,6 @@ public final class GamepadInputLease {
         isEnabled = isEnabledMethod;
         enable = api.getMethod("enableInputDevice", int.class);
         disable = api.getMethod("disableInputDevice", int.class);
-        deviceId = byDeviceId ? explicitDeviceId : findUniqueDeviceId();
-        if (deviceId < 0)
-            throw new IllegalStateException("No unique eligible Android controller for "
-                    + devicePath + " '" + deviceName + "' (" + vidHex + ":" + pidHex + ")");
         InputDevice device = device();
         if (!GamepadDeviceIdentity.matches(deviceName, vendorId, productId, device))
             throw new IllegalStateException("Controller changed during identity lookup");
@@ -98,74 +78,6 @@ public final class GamepadInputLease {
             throw new IllegalStateException("Controller descriptor unavailable");
         // An abstract socket serializes leases and is released even if this process dies.
         owner = new LocalServerSocket("wayshim.gamepad.lease." + deviceId);
-    }
-
-    private int findUniqueDeviceId() throws Exception {
-        int[] ids = (int[]) getDeviceIds.invoke(input);
-        if (ids == null)
-            throw new IllegalStateException("Android input device list unavailable");
-        GamepadDeviceIdentity.Candidate[] candidates = new GamepadDeviceIdentity.Candidate[ids.length];
-        StringBuilder nearby = new StringBuilder();
-        int identityCount = 0, eligibleCount = 0, virtualCount = 0, rejectedSources = 0;
-        for (int i = 0; i < ids.length; i++) {
-            InputDevice device = (InputDevice) getDevice.invoke(input, ids[i]);
-            if (device == null)
-                continue;
-            String name = device.getName();
-            int vendor = device.getVendorId();
-            int product = device.getProductId();
-            int sources = device.getSources();
-            int keyboardType = device.getKeyboardType();
-            boolean virtual = device.isVirtual();
-            boolean identity = GamepadDeviceIdentity.sameIdentity(deviceName, vendorId,
-                    productId, name, vendor, product);
-            boolean eligible = GamepadDeviceIdentity.matches(deviceName, vendorId,
-                    productId, name, vendor, product, sources, keyboardType);
-            if (identity) {
-                identityCount++;
-                if (virtual)
-                    virtualCount++;
-                else if (eligible)
-                    eligibleCount++;
-                else
-                    rejectedSources++;
-            }
-            if (name != null && name.equals(deviceName)
-                    || vendor == vendorId && product == productId
-                    || GamepadDeviceIdentity.hasControllerSource(sources)) {
-                if (nearby.length() > 0)
-                    nearby.append("; ");
-                nearby.append("id=").append(ids[i])
-                        .append(" name='").append(name).append('\'')
-                        .append(" vid=").append(Integer.toHexString(vendor))
-                        .append(" pid=").append(Integer.toHexString(product))
-                        .append(" sources=0x").append(Integer.toHexString(sources))
-                        .append(" keyboardType=").append(keyboardType)
-                        .append(" virtual=").append(virtual)
-                        .append(" identity=").append(identity)
-                        .append(" eligible=").append(eligible);
-            }
-            if (!virtual)
-                candidates[i] = new GamepadDeviceIdentity.Candidate(ids[i], name,
-                        vendor, product, sources, keyboardType);
-        }
-        int match = GamepadDeviceIdentity.findUniqueDeviceId(deviceName, vendorId,
-                productId, candidates);
-        if (match < 0) {
-            String cause = identityCount == 0 ? "identity-not-found"
-                    : eligibleCount > 1 ? "ambiguous-identity"
-                    : eligibleCount == 0 && virtualCount > 0 && rejectedSources == 0
-                            ? "virtual-device-only"
-                    : eligibleCount == 0 ? "non-controller-or-composite-sources"
-                    : "same-identity-candidate-rejected";
-            Log.e(TAG, "No unique controller match (" + cause + ") for " + devicePath
-                    + " expectedName='" + deviceName + "' vid=" + Integer.toHexString(vendorId)
-                    + " pid=" + Integer.toHexString(productId) + " identityCandidates="
-                    + identityCount + " eligible=" + eligibleCount + " virtual="
-                    + virtualCount + " rejectedSources=" + rejectedSources
-                    + " nearby=[" + nearby + "]");
-        }
-        return match;
     }
 
     private InputDevice device() throws Exception {
@@ -199,7 +111,7 @@ public final class GamepadInputLease {
     private synchronized void acquire() throws Exception {
         if (closing)
             throw new IllegalStateException("Controller lease already closing");
-        if (!sameDevice() || (!byDeviceId && findUniqueDeviceId() != deviceId))
+        if (!sameDevice())
             throw new IllegalStateException("Controller changed before suppression");
         StructPollfd parent = new StructPollfd();
         parent.fd = FileDescriptor.in;
@@ -214,7 +126,7 @@ public final class GamepadInputLease {
             disable.invoke(input, deviceId);
             waitEnabled(false);
         }
-        if (!sameDevice() || (!byDeviceId && findUniqueDeviceId() != deviceId))
+        if (!sameDevice())
             throw new IllegalStateException("Controller identity changed during suppression");
         if (enabled())
             throw new IllegalStateException("Android controller suppression was not retained");

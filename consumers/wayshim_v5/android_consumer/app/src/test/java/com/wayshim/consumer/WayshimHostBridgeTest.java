@@ -200,9 +200,9 @@ public class WayshimHostBridgeTest {
     public void callbackCodes_areDistinct() {
         int[] codes = {
                 WayshimHostBridge.CB_STATE_RUN,
-                WayshimHostBridge.CB_ON_FALLBACK,
+                WayshimHostBridge.CB_ON_CLIENT_DISCONNECTED,
                 WayshimHostBridge.CB_ON_DISPLAY_ERROR,
-                WayshimHostBridge.CB_SET_CONSUMER_VAR,
+                WayshimHostBridge.CB_POINTER_CONSTRAINT,
                 WayshimHostBridge.CB_CLIP_LISTENING,
                 WayshimHostBridge.CB_CLIP_UTF8,
                 WayshimHostBridge.CB_CLIP_UTF8_CHUNK,

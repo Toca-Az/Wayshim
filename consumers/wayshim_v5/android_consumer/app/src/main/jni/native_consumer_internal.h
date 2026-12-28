@@ -15,13 +15,12 @@
 #include "camera_service.h"
 #include "clipboard_bridge.h"
 #include "native_audio.h"
+#include "socket_utils.h"
 #include "wayland_core.h"
 
 #define TAG "Wayshim"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
-
-#define CONSUMER_VAR_CAPTURE_MOUSE 1
 
 #define INPUT_ACTION_DOWN 0
 #define INPUT_ACTION_UP   1
@@ -30,8 +29,6 @@
 #define TABLET_FLAG_PROXIMITY 1u
 #define TABLET_FLAG_TIP_DOWN  2u
 #define TABLET_FLAG_CANCELED  4u
-
-#define DEFAULT_WAYLAND_SOCKET "/data/local/tmp/wayland-0"
 
 #define STATE(h) ((struct consumer_state *)(uintptr_t)(h))
 
@@ -59,8 +56,6 @@ struct consumer_state {
     pthread_mutex_t cfg_lock;
     char cfg_socket_path[256];
     bool cfg_hdr_enabled;
-    bool cfg_hdr10_supported;
-    char cfg_bridge_path[512];
     int cfg_custom_width;
     int cfg_custom_height;
     int cfg_scale_120;

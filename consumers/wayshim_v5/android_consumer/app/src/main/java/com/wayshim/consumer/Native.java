@@ -17,9 +17,9 @@ public final class Native {
     private static volatile Context appContext;
 
     public interface ActivityCallbacks {
-        void onFallback();
+        void onClientDisconnected();
         void onDisplayError(int error);
-        void nativeSetConsumerVar(int var, int value);
+        void onPointerConstraintChanged(boolean active);
     }
 
     public interface ClipboardCallbacks {
@@ -83,6 +83,12 @@ public final class Native {
     private long snapshotSessionId() {
         synchronized (stateLock) {
             return (hostBinder != null && sessionId != 0) ? sessionId : 0;
+        }
+    }
+
+    boolean isSessionAlive() {
+        synchronized (stateLock) {
+            return hostBinder != null && sessionId != 0 && hostBinder.isBinderAlive();
         }
     }
 
@@ -204,19 +210,15 @@ public final class Native {
         }
     }
 
-    public void configure(String socketPath, boolean useRoot, String helperPath, String bridgePath,
+    public void configure(String socketPath,
                           boolean topAppEnable, String topAppPath, String topAppStops,
-                          boolean hdrEnabled, boolean hdr10Supported) {
+                          boolean hdrEnabled) {
         transactVoid(WayshimHostBridge.TX_CONFIGURE, false, p -> {
             p.writeString(socketPath);
-            p.writeInt(useRoot ? 1 : 0);
-            p.writeString(helperPath);
-            p.writeString(bridgePath);
             p.writeInt(topAppEnable ? 1 : 0);
             p.writeString(topAppPath);
             p.writeString(topAppStops);
             p.writeInt(hdrEnabled ? 1 : 0);
-            p.writeInt(hdr10Supported ? 1 : 0);
         });
     }
 
@@ -398,11 +400,10 @@ public final class Native {
     static native void nativeDestroy(long handle);
     static native void nativeSetFocused(long handle, boolean focused);
     static native void nativeResetInputState(long handle);
-    static native void nativeConfigure(long handle, String socketPath, boolean useRoot,
-                                       String helperPath, String bridgePath,
+    static native void nativeConfigure(long handle, String socketPath,
                                        boolean topAppEnable, String topAppPath,
                                        String topAppStops,
-                                       boolean hdrEnabled, boolean hdr10Supported);
+                                       boolean hdrEnabled);
     static native void nativeStart(long handle, Surface surface,
                                    SurfaceControl surfaceControl,
                                    Object clipboardTarget,

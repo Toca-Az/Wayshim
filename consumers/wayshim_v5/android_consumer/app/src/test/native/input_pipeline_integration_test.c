@@ -163,6 +163,7 @@ static void test_full_native_lifecycle_and_syn_dropped_integration(void)
 
     jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
     struct consumer_state *s = STATE(h);
+    snprintf(s->cfg_socket_path, sizeof(s->cfg_socket_path), "%s", "/tmp/wayshim-test-wayland-0");
     jobject fake_surface = (jobject)(uintptr_t)0x1234;
 
     /* 1. Start + bind target -> READY */
@@ -249,6 +250,7 @@ static void test_concurrent_set_target_detach_and_destroy(void)
     for (int round = 0; round < 20; round++) {
         jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
         struct consumer_state *s = STATE(h);
+        snprintf(s->cfg_socket_path, sizeof(s->cfg_socket_path), "%s", "/tmp/wayshim-test-wayland-0");
         jobject fake_surface = (jobject)(uintptr_t)0x1234;
         Java_com_wayshim_consumer_Native_nativeStart(test_env(), NULL, h, fake_surface, NULL, NULL, NULL);
         assert(ip_router_set_target(&g_router, s) == true);

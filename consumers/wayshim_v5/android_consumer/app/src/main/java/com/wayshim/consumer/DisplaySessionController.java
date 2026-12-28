@@ -333,7 +333,36 @@ public final class DisplaySessionController {
             sc = null;
         }
         Activity act = host.getActivity();
-        nativeHandle.start(surface, sc, clipboard, act);
+        final Native boundNative = nativeHandle;
+        Object activityTarget = null;
+        if (act instanceof Native.ActivityCallbacks) {
+            final Native.ActivityCallbacks target = (Native.ActivityCallbacks) act;
+            activityTarget = new Native.ActivityCallbacks() {
+                @Override
+                public void onClientDisconnected() {
+                    handler.post(() -> {
+                        if (nativeHandle == boundNative && boundNative.isSessionAlive()) {
+                            target.onClientDisconnected();
+                        }
+                    });
+                }
+
+                @Override
+                public void onDisplayError(int error) {
+                    target.onDisplayError(error);
+                }
+
+                @Override
+                public void onPointerConstraintChanged(boolean active) {
+                    handler.post(() -> {
+                        if (nativeHandle == boundNative && boundNative.isSessionAlive()) {
+                            target.onPointerConstraintChanged(active);
+                        }
+                    });
+                }
+            };
+        }
+        nativeHandle.start(surface, sc, clipboard, activityTarget);
         if (sessionService != null && boundSocketPath != null) {
             sessionService.markSessionStarted(boundSocketPath);
         }

@@ -209,6 +209,17 @@ JNIEXPORT void JNICALL Java_com_wayshim_consumer_Native_nativeSendMouseMotion(
 
 /* ---- Tests ---- */
 
+static jlong test_create_configured_consumer(void)
+{
+    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    struct consumer_state *s = STATE(h);
+    if (s) {
+        snprintf(s->cfg_socket_path, sizeof(s->cfg_socket_path),
+                 "%s", "/tmp/wayshim-test-wayland-0");
+    }
+    return h;
+}
+
 static void test_surface_epoch_and_hot_reattach(void)
 {
     wc_input_target_hooks_t hooks = {
@@ -219,7 +230,7 @@ static void test_surface_epoch_and_hot_reattach(void)
     atomic_store(&g_surface_ready_calls, 0);
     atomic_store(&g_invalidate_calls, 0);
 
-    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h = test_create_configured_consumer();
     struct consumer_state *s = STATE(h);
     assert(s != NULL);
     assert(atomic_load(&s->refcnt) == 1);
@@ -268,7 +279,7 @@ static void test_surface_epoch_and_hot_reattach(void)
 
 static void test_fix01_wc_start_failure_and_fix03_path_b_gating(void)
 {
-    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h = test_create_configured_consumer();
     struct consumer_state *s = STATE(h);
     jobject fake_surface = (jobject)(uintptr_t)0x1234;
 
@@ -358,7 +369,7 @@ static void test_fix02_hooks_unregister_waits_for_inflight(void)
     };
     wc_set_input_target_hooks(&hooks);
 
-    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h = test_create_configured_consumer();
     pthread_t t_start, t_unreg;
     assert(pthread_create(&t_start, NULL, start_surface_worker, (void *)(uintptr_t)h) == 0);
     while (!atomic_load(&g_hook_entered)) {
@@ -379,7 +390,7 @@ static void test_fix02_hooks_unregister_waits_for_inflight(void)
 
 static void test_refcount_release_order_router_poll_creator(void)
 {
-    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h = test_create_configured_consumer();
     struct consumer_state *s = STATE(h);
     jobject fake_surface = (jobject)(uintptr_t)0x1234;
     Java_com_wayshim_consumer_Native_nativeStart(test_env(), NULL, h, fake_surface, NULL, NULL, NULL);
@@ -449,7 +460,7 @@ static void test_concurrent_acquire_release_and_f04(void)
     /* Run deterministic multi-round race between wc_cb_client_connected,
      * poll_acquire_worker, nativeDetachSurface, nativeStart, and nativeDestroy. */
     for (int round = 0; round < 30; round++) {
-        jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+        jlong h = test_create_configured_consumer();
         struct consumer_state *s = STATE(h);
         jobject fake_surface = (jobject)(uintptr_t)0x1234;
         Java_com_wayshim_consumer_Native_nativeStart(test_env(), NULL, h, fake_surface, NULL, NULL, NULL);
@@ -524,7 +535,7 @@ static void test_hook_epoch_ordering_and_target_identity(void)
 {
     struct mock_router_target router = {0};
 
-    jlong h1 = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h1 = test_create_configured_consumer();
     struct consumer_state *s1 = STATE(h1);
     uint64_t id1 = s1->instance_id;
     assert(id1 >= 1);
@@ -543,7 +554,7 @@ static void test_hook_epoch_ordering_and_target_identity(void)
     Java_com_wayshim_consumer_Native_nativeDestroy(test_env(), NULL, h1);
 
     /* New session (even if epoch restarts at 1 or pointer is reused) has distinct instance_id */
-    jlong h2 = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h2 = test_create_configured_consumer();
     struct consumer_state *s2 = STATE(h2);
     uint64_t id2 = s2->instance_id;
     assert(id2 > id1);
@@ -605,7 +616,7 @@ static void reentrant_on_surface_ready(struct consumer_state *s,
 {
     (void)target_id; (void)ready; (void)surface_epoch;
     /* Trigger a nested hook callback via nativeStop on a separate consumer_state */
-    jlong h_inner = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h_inner = test_create_configured_consumer();
     Java_com_wayshim_consumer_Native_nativeStop(test_env(), NULL, h_inner);
     Java_com_wayshim_consumer_Native_nativeDestroy(test_env(), NULL, h_inner);
 
@@ -628,7 +639,7 @@ static void test_hooks_reentrant_unregister_and_nested_tls(void)
     };
     assert(wc_set_input_target_hooks(&hooks) == true);
 
-    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h = test_create_configured_consumer();
     jobject fake_surface = (jobject)(uintptr_t)0x1234;
     Java_com_wayshim_consumer_Native_nativeStart(test_env(), NULL, h, fake_surface, NULL, NULL, NULL);
 
@@ -650,7 +661,7 @@ static void test_stop_start_interleave_invalidate_does_not_clobber_new_target(vo
     };
     assert(wc_set_input_target_hooks(&hooks) == true);
 
-    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    jlong h = test_create_configured_consumer();
     struct consumer_state *s = STATE(h);
     jobject fake_surface = (jobject)(uintptr_t)0x1234;
 
@@ -682,8 +693,22 @@ static void test_stop_start_interleave_invalidate_does_not_clobber_new_target(vo
     printf("ok   test_stop_start_interleave_invalidate_does_not_clobber_new_target\n");
 }
 
+static void test_unconfigured_socket_aborts_start(void)
+{
+    jlong h = Java_com_wayshim_consumer_Native_nativeCreate(test_env(), NULL);
+    struct consumer_state *s = STATE(h);
+    assert(s != NULL);
+    assert(s->cfg_socket_path[0] == '\0');
+    jobject fake_surface = (jobject)(uintptr_t)0x1234;
+    Java_com_wayshim_consumer_Native_nativeStart(test_env(), NULL, h, fake_surface, NULL, NULL, NULL);
+    assert(s->wc_core == NULL);
+    assert(s->window_attached == false);
+    Java_com_wayshim_consumer_Native_nativeDestroy(test_env(), NULL, h);
+}
+
 int main(void)
 {
+    test_unconfigured_socket_aborts_start();
     test_surface_epoch_and_hot_reattach();
     test_fix01_wc_start_failure_and_fix03_path_b_gating();
     test_fix02_hooks_unregister_waits_for_inflight();

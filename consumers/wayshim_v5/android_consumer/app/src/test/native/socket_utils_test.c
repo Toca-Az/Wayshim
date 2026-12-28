@@ -103,10 +103,49 @@ static void test_send_all(void)
     close(sp[0]);
 }
 
+static void test_socket_path_validation(void)
+{
+    printf("=== [3/3] socket_path_validation_test ===\n");
+    struct sockaddr_un dummy;
+    size_t sun_cap = sizeof(dummy.sun_path);
+
+    CHECK(!is_valid_unix_socket_path(NULL, 256), "rejects NULL path");
+    CHECK(!is_valid_unix_socket_path("", 256), "rejects empty path");
+    CHECK(!is_valid_unix_socket_path("/", 256), "rejects root slash");
+    CHECK(!is_valid_unix_socket_path("wayland-0", 256), "rejects relative path");
+    CHECK(!is_valid_unix_socket_path("/data/local/tmp/", 256), "rejects trailing slash");
+    CHECK(!is_valid_unix_socket_path("/data/../tmp/wayland-0", 256), "rejects .. traversal");
+    CHECK(!is_valid_unix_socket_path("/data/./tmp/wayland-0", 256), "rejects . segment");
+    CHECK(!is_valid_unix_socket_path("/data/local/tmp/..", 256), "rejects trailing ..");
+
+    CHECK(is_valid_unix_socket_path("/data/local/tmp/custom.sock", 256),
+          "accepts valid custom path without 'wayland'");
+    CHECK(is_valid_unix_socket_path("/data/user/0/com.wayshim.wayland/cache/containers/deb13/wayland-0", 256),
+          "accepts multi-container path");
+
+    char exact[256];
+    memset(exact, 'a', sizeof(exact));
+    exact[0] = '/';
+    exact[sun_cap - 1] = '\0';
+    CHECK(is_valid_unix_socket_path(exact, sizeof(exact)),
+          "accepts path of exact sun_path - 1 length");
+
+    char over_sun[256];
+    memset(over_sun, 'a', sizeof(over_sun));
+    over_sun[0] = '/';
+    over_sun[sun_cap] = '\0';
+    CHECK(!is_valid_unix_socket_path(over_sun, sizeof(over_sun)),
+          "rejects path >= sun_path");
+
+    CHECK(!is_valid_unix_socket_path("/data/local/tmp/wayland-0", 16),
+          "rejects path >= caller max_len");
+}
+
 int main(void)
 {
     signal(SIGPIPE, SIG_IGN);
     test_open_unix_listener();
     test_send_all();
+    test_socket_path_validation();
     return g_failures ? 1 : 0;
 }

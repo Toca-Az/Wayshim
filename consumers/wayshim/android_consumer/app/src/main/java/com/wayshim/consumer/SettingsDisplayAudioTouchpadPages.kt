@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.AdapterView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -28,24 +27,11 @@ internal object SettingsDisplayAudioTouchpadPages {
     fun buildDisplayPage(act: Activity, store: AppSettingsStore, root: LinearLayout) {
         EditorialUi.addSectionHeader(root, R.string.cat_display_title, "SECTION 01", true)
 
-        val widthInput = createCompactNumberInput(act, R.string.width_hint, store.getCustomWidth().toString()).apply {
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable?) {
-                    s?.toString()?.trim()?.toIntOrNull()?.let { store.putInt(AppSettingsStore.KEY_CUSTOM_WIDTH, it) }
-                }
-            })
+        val widthInput = createCompactNumberInput(act, R.string.width_hint, store.getCustomWidth().toString()) {
+            store.putInt(AppSettingsStore.KEY_CUSTOM_WIDTH, it)
         }
-
-        val heightInput = createCompactNumberInput(act, R.string.height_hint, store.getCustomHeight().toString()).apply {
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable?) {
-                    s?.toString()?.trim()?.toIntOrNull()?.let { store.putInt(AppSettingsStore.KEY_CUSTOM_HEIGHT, it) }
-                }
-            })
+        val heightInput = createCompactNumberInput(act, R.string.height_hint, store.getCustomHeight().toString()) {
+            store.putInt(AppSettingsStore.KEY_CUSTOM_HEIGHT, it)
         }
 
         EditorialUi.addSpinnerRow(
@@ -53,16 +39,12 @@ internal object SettingsDisplayAudioTouchpadPages {
             R.string.cat_display_title,
             R.string.resolution_hint,
             act.resources.getStringArray(R.array.res_preset_labels),
-            0,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    val wh = resolvePreset(act, pos) ?: return
-                    widthInput.setText(wh[0].toString())
-                    heightInput.setText(wh[1].toString())
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-        )
+            0
+        ) { pos ->
+            val wh = resolvePreset(act, pos) ?: return@addSpinnerRow
+            widthInput.setText(wh[0].toString())
+            heightInput.setText(wh[1].toString())
+        }
 
         val whPair = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -94,16 +76,12 @@ internal object SettingsDisplayAudioTouchpadPages {
             R.string.dpi_scale_label,
             R.string.dpi_scale_hint,
             act.resources.getStringArray(R.array.dpi_scale_labels),
-            scaleIdx,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    if (pos in DPI_SCALE_120_VALUES.indices) {
-                        store.setDisplayScale120(DPI_SCALE_120_VALUES[pos])
-                    }
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            scaleIdx
+        ) { pos ->
+            if (pos in DPI_SCALE_120_VALUES.indices) {
+                store.setDisplayScale120(DPI_SCALE_120_VALUES[pos])
             }
-        )
+        }
 
         EditorialUi.addSectionEndRule(root)
     }
@@ -204,32 +182,39 @@ internal object SettingsDisplayAudioTouchpadPages {
             labelRes,
             null,
             act.resources.getStringArray(R.array.latency_labels),
-            idx,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    store.putInt(key, LATENCY_MS[pos])
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) = Unit
-            }
-        )
+            idx
+        ) { pos ->
+            store.putInt(key, LATENCY_MS[pos])
+        }
     }
 
-    private fun createCompactNumberInput(act: Activity, hintRes: Int, initialText: String): EditText =
-        EditText(act).apply {
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setHint(hintRes)
-            setText(initialText)
-            setTextColor(act.getColor(R.color.ink))
-            textSize = 13f
-            typeface = Typeface.MONOSPACE
-            fontFeatureSettings = "tnum"
-            gravity = Gravity.CENTER
-            setBackgroundResource(R.drawable.bg_editorial_input)
-            val padH = EditorialUi.dp(act, 8f)
-            val padV = EditorialUi.dp(act, 6f)
-            setPadding(padH, padV, padH, padV)
-        }
+    private fun createCompactNumberInput(
+        act: Activity,
+        hintRes: Int,
+        initialText: String,
+        onIntChanged: (Int) -> Unit
+    ): EditText = EditText(act).apply {
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_NUMBER
+        setHint(hintRes)
+        setText(initialText)
+        setTextColor(act.getColor(R.color.ink))
+        textSize = 13f
+        typeface = Typeface.MONOSPACE
+        fontFeatureSettings = "tnum"
+        gravity = Gravity.CENTER
+        setBackgroundResource(R.drawable.bg_editorial_input)
+        val padH = EditorialUi.dp(act, 8f)
+        val padV = EditorialUi.dp(act, 6f)
+        setPadding(padH, padV, padH, padV)
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                s?.toString()?.trim()?.toIntOrNull()?.let(onIntChanged)
+            }
+        })
+    }
 
     private fun resolvePreset(act: Activity, pos: Int): IntArray? = when (pos) {
         1 -> intArrayOf(0, 0)

@@ -23,7 +23,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowInsets
-import android.widget.AdapterView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -239,18 +238,14 @@ class SettingsActivity : Activity() {
             R.string.section_immersive_inputs_source,
             sourceHintFor(source),
             sourceLabels,
-            selectedIndex,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (position !in sources.indices) return
-                    val picked = sources[position]
-                    if (picked == ImmersiveInputSource.read(store.raw())) return
-                    store.putString(ImmersiveInputSource.KEY_PREFERENCE, picked.preferenceValue)
-                    showImmersivePage()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-        )
+            selectedIndex
+        ) { position ->
+            if (position !in sources.indices) return@addSpinnerRow
+            val picked = sources[position]
+            if (picked == ImmersiveInputSource.read(store.raw())) return@addSpinnerRow
+            store.putString(ImmersiveInputSource.KEY_PREFERENCE, picked.preferenceValue)
+            showImmersivePage()
+        }
 
         if (source.isLightweightDirect()) {
             EditorialUi.addPrefSwitchRow(
@@ -335,14 +330,10 @@ class SettingsActivity : Activity() {
             R.string.keyboard_handedness,
             null,
             resources.getStringArray(R.array.keyboard_handedness_options),
-            if ("right" == store.getString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, "left")) 1 else 0,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    store.putString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, if (pos == 1) "right" else "left")
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) = Unit
-            }
-        )
+            if ("right" == store.getString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, "left")) 1 else 0
+        ) { pos ->
+            store.putString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, if (pos == 1) "right" else "left")
+        }
 
         val themeSel = store.getInt(AppSettingsStore.KEY_KEYBOARD_THEME, VirtualKeyboardView.THEME_FILLED)
             .coerceIn(VirtualKeyboardView.THEME_FILLED, VirtualKeyboardView.THEME_TRANSPARENT_FULL)
@@ -351,14 +342,10 @@ class SettingsActivity : Activity() {
             R.string.keyboard_theme,
             null,
             resources.getStringArray(R.array.keyboard_theme_options),
-            themeSel,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    store.putInt(AppSettingsStore.KEY_KEYBOARD_THEME, pos)
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) = Unit
-            }
-        )
+            themeSel
+        ) { pos ->
+            store.putInt(AppSettingsStore.KEY_KEYBOARD_THEME, pos)
+        }
 
         EditorialUi.addPrefSwitchRow(root, store, R.string.keyboard_haptic_feedback, null, AppSettingsStore.KEY_HAPTIC_FEEDBACK, true)
         EditorialUi.addSectionEndRule(root)
@@ -620,14 +607,10 @@ class SettingsActivity : Activity() {
 
         val current = KeyboardKeyPolicy.getPolicy(store.raw(), evdevCode)
         val selected = optionValues.indexOf(current).let { if (it < 0) 1 else it }
-        val spinner = EditorialUi.createSpinner(this, optionLabels.toTypedArray(), selected)
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                if (pos in optionValues.indices) {
-                    KeyboardKeyPolicy.setPolicy(store.raw(), evdevCode, optionValues[pos])
-                }
+        val spinner = EditorialUi.createSpinner(this, optionLabels.toTypedArray(), selected) { pos ->
+            if (pos in optionValues.indices) {
+                KeyboardKeyPolicy.setPolicy(store.raw(), evdevCode, optionValues[pos])
             }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
         controls.addView(spinner)
 

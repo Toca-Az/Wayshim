@@ -116,7 +116,13 @@ object EditorialUi {
     }
 
     @JvmStatic
-    fun createSpinner(ctx: Context, items: Array<String>, selection: Int): Spinner {
+    @JvmOverloads
+    fun createSpinner(
+        ctx: Context,
+        items: Array<String>,
+        selection: Int,
+        onSelected: ((Int) -> Unit)? = null
+    ): Spinner {
         val adapter = ArrayAdapter(ctx, R.layout.item_editorial_spinner, items).apply {
             setDropDownViewResource(R.layout.item_editorial_spinner_dropdown)
         }
@@ -126,6 +132,13 @@ object EditorialUi {
             setSelection(selection.coerceIn(0, maxOf(0, items.size - 1)), false)
             setBackgroundResource(R.drawable.bg_editorial_card)
             setPadding(dp(ctx, 10f), dp(ctx, 6f), dp(ctx, 10f), dp(ctx, 6f))
+            if (onSelected != null) {
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) =
+                        onSelected(pos)
+                    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                }
+            }
         }
     }
 
@@ -136,11 +149,10 @@ object EditorialUi {
         hintRes: Int?,
         items: Array<String>,
         selection: Int,
-        listener: AdapterView.OnItemSelectedListener?
+        onSelected: ((Int) -> Unit)?
     ) {
         val ctx = root.context
-        val sp = createSpinner(ctx, items, selection)
-        if (listener != null) sp.onItemSelectedListener = listener
+        val sp = createSpinner(ctx, items, selection, onSelected)
         addRow(root, ctx.getString(labelRes), hintRes?.let { ctx.getString(it) }, sp)
     }
 

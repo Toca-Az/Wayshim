@@ -11,7 +11,6 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.wayshim.consumer.hud.HudLayoutProfile
@@ -49,34 +48,28 @@ internal object SettingsSessionGeneralPages {
                 val cid = containers[i]
                 "$cid — ${formatContainerStatus(act, sessionService, cid)}"
             }
+            var containerSpinnerInitialized = false
             EditorialUi.addSpinnerRow(
                 root,
                 R.string.container_switcher_label,
                 R.string.container_switcher_hint,
                 spinnerLabels,
-                0,
-                object : AdapterView.OnItemSelectedListener {
-                    private var initialized = false
-
-                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                        if (!initialized) {
-                            initialized = true
-                            return
-                        }
-                        if (pos <= 0 || pos >= containers.size) return
-                        val chosen = containers[pos]
-                        ContainerSessionStore.setActiveContainerId(act, chosen)
-                        sessionService?.let { svc ->
-                            svc.promoteSession(ContainerSessionStore.resolveSocketPath(act, chosen))
-                            svc.syncConfiguredSessions()
-                        }
-                        root.removeAllViews()
-                        buildSessionPerformancePage(act, store, sessionService, root)
-                    }
-
-                    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                0
+            ) { pos ->
+                if (!containerSpinnerInitialized) {
+                    containerSpinnerInitialized = true
+                    return@addSpinnerRow
                 }
-            )
+                if (pos <= 0 || pos >= containers.size) return@addSpinnerRow
+                val chosen = containers[pos]
+                ContainerSessionStore.setActiveContainerId(act, chosen)
+                sessionService?.let { svc ->
+                    svc.promoteSession(ContainerSessionStore.resolveSocketPath(act, chosen))
+                    svc.syncConfiguredSessions()
+                }
+                root.removeAllViews()
+                buildSessionPerformancePage(act, store, sessionService, root)
+            }
 
             val keepAliveAcc = EditorialUi.addAccordion(root, R.string.container_keepalive_label, null, true)
             for (cid in containers) {
@@ -148,21 +141,15 @@ internal object SettingsSessionGeneralPages {
             }
         }
 
-        val secTargetSpinner = EditorialUi.createSpinner(act, secTargetLabels.toTypedArray(), secSelIdx)
-        secTargetSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            private var initialized = false
-
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                if (!initialized) {
-                    initialized = true
-                    return
-                }
-                val targetId = secTargetIds.getOrElse(pos) { "" }
-                val sockPath = if (targetId.isEmpty()) "" else ContainerSessionStore.resolveSocketPath(act, targetId)
-                store.setSecondWindowSocket(sockPath)
+        var secSpinnerInitialized = false
+        val secTargetSpinner = EditorialUi.createSpinner(act, secTargetLabels.toTypedArray(), secSelIdx) { pos ->
+            if (!secSpinnerInitialized) {
+                secSpinnerInitialized = true
+                return@createSpinner
             }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            val targetId = secTargetIds.getOrElse(pos) { "" }
+            val sockPath = if (targetId.isEmpty()) "" else ContainerSessionStore.resolveSocketPath(act, targetId)
+            store.setSecondWindowSocket(sockPath)
         }
         EditorialUi.addRow(root, act.getString(R.string.second_window_label), null, secTargetSpinner)
 
@@ -203,16 +190,12 @@ internal object SettingsSessionGeneralPages {
             R.string.language_label,
             R.string.language_hint,
             act.resources.getStringArray(R.array.language_options),
-            currentIdx,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    if (pos !in LocaleHelper.LANGUAGE_VALUES.indices || pos == currentIdx) return
-                    store.putString(LocaleHelper.KEY_APP_LANGUAGE, LocaleHelper.LANGUAGE_VALUES[pos])
-                    act.recreate()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-        )
+            currentIdx
+        ) { pos ->
+            if (pos !in LocaleHelper.LANGUAGE_VALUES.indices || pos == currentIdx) return@addSpinnerRow
+            store.putString(LocaleHelper.KEY_APP_LANGUAGE, LocaleHelper.LANGUAGE_VALUES[pos])
+            act.recreate()
+        }
         EditorialUi.addSectionEndRule(root)
 
         EditorialUi.addSectionHeader(root, R.string.section_keepalive, "SECTION 02", false)

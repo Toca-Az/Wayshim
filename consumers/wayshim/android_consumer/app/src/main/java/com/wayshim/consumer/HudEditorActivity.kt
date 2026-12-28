@@ -12,7 +12,6 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
-import android.widget.AdapterView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -188,15 +187,11 @@ class HudEditorActivity : Activity() {
             R.string.keyboard_handedness,
             null,
             resources.getStringArray(R.array.keyboard_handedness_options),
-            if ("right" == store.getString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, "left")) 1 else 0,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    store.putString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, if (pos == 1) "right" else "left")
-                    onKeyboardStyleChanged()
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) = Unit
-            }
-        )
+            if ("right" == store.getString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, "left")) 1 else 0
+        ) { pos ->
+            store.putString(AppSettingsStore.KEY_KEYBOARD_HANDEDNESS, if (pos == 1) "right" else "left")
+            onKeyboardStyleChanged()
+        }
 
         val themeSel = store.getInt(AppSettingsStore.KEY_KEYBOARD_THEME, VirtualKeyboardView.THEME_FILLED)
             .coerceIn(VirtualKeyboardView.THEME_FILLED, VirtualKeyboardView.THEME_TRANSPARENT_FULL)
@@ -205,15 +200,11 @@ class HudEditorActivity : Activity() {
             R.string.keyboard_theme,
             null,
             resources.getStringArray(R.array.keyboard_theme_options),
-            themeSel,
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                    store.putInt(AppSettingsStore.KEY_KEYBOARD_THEME, pos)
-                    onKeyboardStyleChanged()
-                }
-                override fun onNothingSelected(p: AdapterView<*>?) = Unit
-            }
-        )
+            themeSel
+        ) { pos ->
+            store.putInt(AppSettingsStore.KEY_KEYBOARD_THEME, pos)
+            onKeyboardStyleChanged()
+        }
 
         EditorialUi.addPrefSwitchRow(
             content,

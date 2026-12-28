@@ -18,4 +18,4 @@
 - `util/`:
   - `raii_ipc.hpp`: `wc::UniqueFd` (`CLOEXEC` / `F_DUPFD_CLOEXEC`) and IPC RAII helpers.
 - `tests/`:
-  - `core_lifecycle_test.cpp`, `core_protocol_stress_test.cpp`.
+  - `core_lifecycle_test.cpp`, `core_protocol_stress_test.cpp`, `core_input_reset_test.cpp`.

@@ -1,6 +1,5 @@
 # Java Code Provenance
 
-Classification per `精简工程手册.txt`:
 - **Category A (Self-written low-level / IPC / JNI / Vendor)**:
   - `Native.java`, `WayshimRootHost.java`, `WayshimHostClient.java`, `WayshimHostProvider.java`, `WayshimHostBridge.java`, `HostRecoveryPolicy.java`, `CameraServices.java`, `OplusRefreshRateLease.java`, `SuCommand.java` (9 files).
 - **Category B (Unmodified upstream Java framework)**:

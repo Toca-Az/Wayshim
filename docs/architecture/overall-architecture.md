@@ -66,3 +66,11 @@ Structural governance concludes when:
 - Upstream vs self-written boundaries are explicit.
 - Major confirmed duplicate state/forwarding mechanisms are removed (`AppSettingsStore` single entry point, unified `OplusRefreshRateLease` teardown, `TouchLedger.BatchBuffer`, `IModifierProvider` removed).
 - Remaining complexity has clear justification (e.g., Vulkan/DMA-BUF sync, Android vendor driver compatibility, protocol state machines).
+
+---
+
+## 5. Global Portrait Architecture & Data-Flow Diagram
+
+For the full end-to-end call chains (Startup, Graphics Output, Input Pipeline, and Teardown/Recovery) across Android App, Binder IPC, `WayshimRootHost`, JNI, `wayland_core`, and Linux Containers, see [wayshim_global_architecture_chain.md](wayshim_global_architecture_chain.md):
+
+![Wayshim Global Architecture Portrait](wayshim_global_architecture_portrait.svg)

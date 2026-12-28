@@ -17,8 +17,9 @@ import java.io.FileOutputStream;
 import java.lang.reflect.Method;
 
 /**
- * Root app_process child of inputgrab. Disables Android InputReader only; the
- * container keeps reading the original evdev node through its existing /dev/input mount.
+ * Root app_process child managed by {@link WayshimRootHost}. Disables Android
+ * InputReader only; the container keeps reading the original evdev node through
+ * its existing /dev/input mount.
  */
 public final class GamepadInputLease {
     private static final String TAG = "WayshimGamepad";
@@ -265,7 +266,7 @@ public final class GamepadInputLease {
                 cleanup = new Thread(() -> current.release(), "gamepad-restore");
                 Runtime.getRuntime().addShutdownHook(cleanup);
                 lease.acquire();
-                out.write(1); // Confirm suppression before inputgrab announces PASSTHROUGH.
+                out.write(1); // Confirm suppression to WayshimRootHost.
                 out.flush();
                 long lastBeat = SystemClock.uptimeMillis();
                 StructPollfd fd = new StructPollfd();

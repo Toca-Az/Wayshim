@@ -44,8 +44,8 @@ final class OplusRefreshRateLease {
             if (OWNERS.containsKey(owner))
                 return policyEnabled;
 
-            // Only the first window talks to the service. This also makes the
-            // callback from ImmersiveMode.onReady() harmless after start().
+            // Only the first window talks to the service, making repeated
+            // acquire() calls from lifecycle or state callbacks harmless.
             if (OWNERS.isEmpty()) {
                 if (!setPolicyLocked(true))
                     return false;

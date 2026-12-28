@@ -70,7 +70,7 @@ public final class Touchpad {
     private final float touchSlop;
 
     // Physical pads can disable synthesized taps while retaining real buttons
-    // (those are delivered separately by ImmersiveMode / pointer capture).
+    // (those are delivered separately by pointer capture / native input pipeline).
     private boolean tapToClick = true;
     private int scrollGuardMs;
     // Absolute event-time deadline rather than a per-stream latch. Long-press

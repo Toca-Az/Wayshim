@@ -83,140 +83,76 @@ internal object VirtualKeyboardLayoutHelper {
         val row0Bottom = row1Top - gap
         val row0Top = row0Bottom - keyH
 
-        for (k in host.mArcKeys) {
-            if (k.isRight) continue
-            k.keyHeight = keyH
-            k.keyWidth = u
-            val (kLeft, kTop) = when (k.ringIndex) {
-                2 -> (margin + k.colIndex * (u + gap)) to row0Top
-                1 -> (margin + indent + k.colIndex * (u + gap)) to row1Top
-                else -> (margin + capsW + gap + k.colIndex * (u + gap)) to row2Top
-            }
-            k.rect.set(kLeft.roundToInt(), kTop.roundToInt(), (kLeft + u).roundToInt(), (kTop + keyH).roundToInt())
-            k.currentCx = k.rect.centerX().toFloat()
-            k.currentCy = k.rect.centerY().toFloat()
-        }
-
-        host.mCapsKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = capsW
-            k.rect.set(margin.roundToInt(), row2Top.roundToInt(), (margin + capsW).roundToInt(), row2Bottom.roundToInt())
-            k.currentCx = k.rect.centerX().toFloat()
-            k.currentCy = k.rect.centerY().toFloat()
-            k.currentLabel = when (symbolLayer) {
-                1 -> "=\\<"
-                2 -> "?123"
-                else -> "Caps"
-            }
-        }
-
-        host.mSymbolToggleKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = capsW
-            k.rect.set(margin.roundToInt(), row3Top.roundToInt(), (margin + capsW).roundToInt(), row3Bottom.roundToInt())
-            k.currentLabel = if (symbolLayer == 0) "?123" else "ABC"
-        }
-
-        val commaLeft = margin + capsW + gap
-        host.mCommaKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = u
-            k.rect.set(commaLeft.roundToInt(), row3Top.roundToInt(), (commaLeft + u).roundToInt(), row3Bottom.roundToInt())
-            k.currentLabel = ","
-        }
-
-        val spaceLeft = commaLeft + u + gap
         val spaceW = maxOf(76f * density, 2.0f * u)
-        host.mLeftSpaceKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = spaceW
-            k.rect.set(spaceLeft.roundToInt(), row3Top.roundToInt(), (spaceLeft + spaceW).roundToInt(), row3Bottom.roundToInt())
-            k.currentLabel = ""
-        }
-
+        val commaLeft = margin + capsW + gap
+        val spaceLeft = commaLeft + u + gap
         val minusLeft = spaceLeft + spaceW + gap
-        host.mMinusKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = u
-            k.rect.set(minusLeft.roundToInt(), row3Top.roundToInt(), (minusLeft + u).roundToInt(), row3Bottom.roundToInt())
-            k.currentLabel = "-"
-        }
-
-        for (k in host.mArcKeys) {
-            if (!k.isRight) continue
-            k.keyHeight = keyH
-            k.keyWidth = u
-            val (kRight, kTop) = when (k.ringIndex) {
-                2 -> (rightMargin - (k.ringTotalKeys - 1 - k.colIndex) * (u + gap)) to row0Top
-                1 -> ((rightMargin - indent) - (k.ringTotalKeys - 1 - k.colIndex) * (u + gap)) to row1Top
-                else -> ((rightMargin - bkspW - gap) - (k.ringTotalKeys - 1 - k.colIndex) * (u + gap)) to row2Top
-            }
-            val kLeft = kRight - u
-            k.rect.set(kLeft.roundToInt(), kTop.roundToInt(), kRight.roundToInt(), (kTop + keyH).roundToInt())
-            k.currentCx = k.rect.centerX().toFloat()
-            k.currentCy = k.rect.centerY().toFloat()
-        }
-
-        host.mBkspKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = bkspW
-            k.rect.set((rightMargin - bkspW).roundToInt(), row2Top.roundToInt(), rightMargin.roundToInt(), row2Bottom.roundToInt())
-            k.currentCx = k.rect.centerX().toFloat()
-            k.currentCy = k.rect.centerY().toFloat()
-        }
-
-        host.mEnterKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = enterW
-            k.rect.set((rightMargin - enterW).roundToInt(), row3Top.roundToInt(), rightMargin.roundToInt(), row3Bottom.roundToInt())
-            k.currentCx = k.rect.centerX().toFloat()
-            k.currentCy = k.rect.centerY().toFloat()
-        }
-
         val periodRight = rightMargin - enterW - gap
-        host.mPeriodKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = u
-            k.rect.set((periodRight - u).roundToInt(), row3Top.roundToInt(), periodRight.roundToInt(), row3Bottom.roundToInt())
-            k.currentLabel = "."
-        }
-
         val spaceRRight = periodRight - u - gap
-        host.mRightSpaceKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = spaceW
-            k.rect.set((spaceRRight - spaceW).roundToInt(), row3Top.roundToInt(), spaceRRight.roundToInt(), row3Bottom.roundToInt())
-            k.currentLabel = ""
-        }
-
         val disW = 52f * density
         val disRight = spaceRRight - spaceW - gap
-        host.mCornerDismissKey?.let { k ->
-            k.keyHeight = keyH
-            k.keyWidth = disW
-            k.rect.set((disRight - disW).roundToInt(), row3Top.roundToInt(), disRight.roundToInt(), row3Bottom.roundToInt())
-        }
 
-        host.mTouchScrollPadKey?.let { k ->
-            if (touchScrollEnabled) {
-                k.keyHeight = 2 * keyH + gap
+        for (k in host.mArcKeys) {
+            if (k.isArc) {
+                k.keyHeight = keyH
                 k.keyWidth = u
-                k.isRight = !rh
-                if (rh) {
-                    val fRight = margin + indent + 3 * (u + gap) + u
-                    val padLeft = fRight + gap
-                    k.rect.set(padLeft.roundToInt(), row1Top.roundToInt(), (padLeft + u).roundToInt(), row2Bottom.roundToInt())
+                if (!k.isRight) {
+                    val (kLeft, kTop) = when (k.ringIndex) {
+                        2 -> (margin + k.colIndex * (u + gap)) to row0Top
+                        1 -> (margin + indent + k.colIndex * (u + gap)) to row1Top
+                        else -> (margin + capsW + gap + k.colIndex * (u + gap)) to row2Top
+                    }
+                    k.rect.set(kLeft.roundToInt(), kTop.roundToInt(), (kLeft + u).roundToInt(), (kTop + keyH).roundToInt())
                 } else {
-                    val hLeft = (rightMargin - indent) - 3 * (u + gap) - u
-                    val padRight = hLeft - gap
-                    k.rect.set((padRight - u).roundToInt(), row1Top.roundToInt(), padRight.roundToInt(), row2Bottom.roundToInt())
+                    val (kRight, kTop) = when (k.ringIndex) {
+                        2 -> (rightMargin - (k.ringTotalKeys - 1 - k.colIndex) * (u + gap)) to row0Top
+                        1 -> ((rightMargin - indent) - (k.ringTotalKeys - 1 - k.colIndex) * (u + gap)) to row1Top
+                        else -> ((rightMargin - bkspW - gap) - (k.ringTotalKeys - 1 - k.colIndex) * (u + gap)) to row2Top
+                    }
+                    k.rect.set((kRight - u).roundToInt(), kTop.roundToInt(), kRight.roundToInt(), (kTop + keyH).roundToInt())
                 }
                 k.currentCx = k.rect.centerX().toFloat()
                 k.currentCy = k.rect.centerY().toFloat()
-            } else {
-                k.rect.set(0, 0, 0, 0)
-                k.currentCx = -1000f
-                k.currentCy = -1000f
+                continue
+            }
+
+            when (k.internalLabel) {
+                "Caps" -> {
+                    setActionRect(k, margin, row2Top, capsW, keyH)
+                    k.currentLabel = when (symbolLayer) {
+                        1 -> "=\\<"
+                        2 -> "?123"
+                        else -> "Caps"
+                    }
+                }
+                "SymbolToggle" -> {
+                    setActionRect(k, margin, row3Top, capsW, keyH)
+                    k.currentLabel = if (symbolLayer == 0) "?123" else "ABC"
+                }
+                "," -> setActionRect(k, commaLeft, row3Top, u, keyH, ",")
+                "SpaceL" -> setActionRect(k, spaceLeft, row3Top, spaceW, keyH, "")
+                "-" -> setActionRect(k, minusLeft, row3Top, u, keyH, "-")
+                "BKSP" -> setActionRect(k, rightMargin - bkspW, row2Top, bkspW, keyH)
+                "Enter" -> setActionRect(k, rightMargin - enterW, row3Top, enterW, keyH)
+                "." -> setActionRect(k, periodRight - u, row3Top, u, keyH, ".")
+                "SpaceR" -> setActionRect(k, spaceRRight - spaceW, row3Top, spaceW, keyH, "")
+                "HIDE" -> setActionRect(k, disRight - disW, row3Top, disW, keyH)
+                "SCROLL" -> {
+                    k.isRight = !rh
+                    if (touchScrollEnabled) {
+                        val padH = 2 * keyH + gap
+                        val padLeft = if (rh) {
+                            margin + indent + 3 * (u + gap) + u + gap
+                        } else {
+                            (rightMargin - indent) - 3 * (u + gap) - u - gap - u
+                        }
+                        setActionRect(k, padLeft, row1Top, u, padH)
+                    } else {
+                        k.rect.set(0, 0, 0, 0)
+                        k.currentCx = -1000f
+                        k.currentCy = -1000f
+                    }
+                }
             }
         }
 
@@ -271,8 +207,8 @@ internal object VirtualKeyboardLayoutHelper {
         val idy = dy.roundToInt()
 
         for (k in host.mArcKeys) {
-            if (k.isRight != right) continue
-            offsetKey(host, k, idx, idy)
+            if (k.isRight != right || k.rect.isEmpty) continue
+            offsetKey(k, idx, idy)
             unionRect(bounds, k.rect)
         }
         for (k in host.mWingKeys) {
@@ -282,37 +218,32 @@ internal object VirtualKeyboardLayoutHelper {
                 if (bounds.isEmpty) bounds.set(k.wingBounds) else bounds.union(k.wingBounds)
             }
         }
-        val halfKeys = if (right) {
-            listOf(host.mBkspKey, host.mEnterKey, host.mPeriodKey, host.mRightSpaceKey, host.mCornerDismissKey)
-        } else {
-            listOf(host.mCapsKey, host.mSymbolToggleKey, host.mCommaKey, host.mLeftSpaceKey, host.mMinusKey)
-        }
-        halfKeys.forEach { addHalfKey(host, bounds, it, idx, idy) }
-        if (host.mTouchScrollPadKey?.isRight == right) {
-            addHalfKey(host, bounds, host.mTouchScrollPadKey, idx, idy)
-        }
         if (!bounds.isEmpty) {
             val pad = (6f * density).roundToInt().toFloat()
             bounds.inset(-pad, -pad)
         }
     }
 
-    private fun addHalfKey(
-        host: VirtualKeyboardView,
-        bounds: RectF,
-        k: VirtualKeyboardKey?,
-        dx: Int,
-        dy: Int
+    private fun setActionRect(
+        k: VirtualKeyboardKey,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        label: String? = null
     ) {
-        if (k == null || k.rect.isEmpty) return
-        offsetKey(host, k, dx, dy)
-        unionRect(bounds, k.rect)
+        k.keyWidth = width
+        k.keyHeight = height
+        k.rect.set(left.roundToInt(), top.roundToInt(), (left + width).roundToInt(), (top + height).roundToInt())
+        k.currentCx = k.rect.centerX().toFloat()
+        k.currentCy = k.rect.centerY().toFloat()
+        if (label != null) k.currentLabel = label
     }
 
-    private fun offsetKey(host: VirtualKeyboardView, k: VirtualKeyboardKey, dx: Int, dy: Int) {
+    private fun offsetKey(k: VirtualKeyboardKey, dx: Int, dy: Int) {
         if (k.rect.isEmpty) return
         k.rect.offset(dx, dy)
-        if (k.isArc || k === host.mTouchScrollPadKey) {
+        if (k.isArc || k.isTouchScrollPad) {
             k.currentCx += dx
             k.currentCy += dy
         }
@@ -341,17 +272,10 @@ internal object VirtualKeyboardLayoutHelper {
         val ix = x.toInt()
         val iy = y.toInt()
         if (splitArcMode) {
-            if (touchScrollEnabled && host.mTouchScrollPadKey?.rect?.contains(ix, iy) == true) {
-                return host.mTouchScrollPadKey
-            }
-            val specials = listOf(
-                host.mCapsKey, host.mBkspKey, host.mEnterKey,
-                host.mLeftSpaceKey, host.mRightSpaceKey, host.mCommaKey,
-                host.mMinusKey, host.mPeriodKey, host.mSymbolToggleKey, host.mCornerDismissKey
-            )
-            specials.firstOrNull { it != null && it.rect.contains(ix, iy) }?.let { return it }
             host.mWingKeys.firstOrNull { it.wingBounds.contains(x, y) }?.let { return it }
-            return host.mArcKeys.firstOrNull { it.rect.contains(ix, iy) }
+            return host.mArcKeys.firstOrNull {
+                !it.rect.isEmpty && (touchScrollEnabled || !it.isTouchScrollPad) && it.rect.contains(ix, iy)
+            }
         }
         return host.keys.firstOrNull { it.rect.contains(ix, iy) }
     }

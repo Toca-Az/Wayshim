@@ -483,7 +483,7 @@ static void *hotplug_worker(void *arg)
         if (nfds == 0)
             break;
 
-        int rc = poll(pfds, nfds, 1000);
+        int rc = poll(pfds, nfds, -1);
         if (rc <= 0)
             continue;
         if (wake_rd >= 0 && (pfds[0].revents & POLLIN)) {

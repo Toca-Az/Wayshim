@@ -50,6 +50,7 @@ internal class VirtualKeyboardKey(
     @JvmField var isSymbolToggle = false
     @JvmField var isCornerDismiss = false
     @JvmField var isTouchScrollPad = false
+    @JvmField var isActionKey = false
 
     companion object {
         @JvmStatic
@@ -79,6 +80,33 @@ internal class VirtualKeyboardKey(
             out.clear()
             addArcKeysSide(out, KeyboardKeySpecs.splitArcRows(symbolLayer, rightHanded, false), false, symbolLayer)
             addArcKeysSide(out, KeyboardKeySpecs.splitArcRows(symbolLayer, rightHanded, true), true, symbolLayer)
+            addSplitActionKey(out, "Caps", "Caps", KeyEvent.KEYCODE_CAPS_LOCK, right = false)
+            addSplitActionKey(out, "?123", "SymbolToggle", KeyEvent.KEYCODE_UNKNOWN, right = false) { isSymbolToggle = true }
+            addSplitActionKey(out, ",", ",", KeyEvent.KEYCODE_COMMA, right = false)
+            addSplitActionKey(out, "", "SpaceL", KeyEvent.KEYCODE_SPACE, right = false) { isSpace = true }
+            addSplitActionKey(out, "-", "-", KeyEvent.KEYCODE_MINUS, right = false)
+            addSplitActionKey(out, "BKSP", "BKSP", KeyEvent.KEYCODE_DEL, right = true)
+            addSplitActionKey(out, "Enter", "Enter", KeyEvent.KEYCODE_ENTER, right = true)
+            addSplitActionKey(out, ".", ".", KeyEvent.KEYCODE_PERIOD, right = true)
+            addSplitActionKey(out, "", "SpaceR", KeyEvent.KEYCODE_SPACE, right = true) { isSpace = true }
+            addSplitActionKey(out, "DOWN", "HIDE", KeyEvent.KEYCODE_UNKNOWN, right = true) { isCornerDismiss = true }
+            addSplitActionKey(out, "SCROLL", "SCROLL", KeyEvent.KEYCODE_UNKNOWN, right = !rightHanded) { isTouchScrollPad = true }
+        }
+
+        private inline fun addSplitActionKey(
+            out: MutableList<VirtualKeyboardKey>,
+            label: String,
+            internal: String,
+            keyCode: Int,
+            right: Boolean,
+            configure: VirtualKeyboardKey.() -> Unit = {}
+        ) {
+            out.add(VirtualKeyboardKey(label, keyCode, 1f, false).apply {
+                internalLabel = internal
+                isRight = right
+                isActionKey = true
+                configure()
+            })
         }
 
         private fun addArcKeysSide(

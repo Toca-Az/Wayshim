@@ -106,98 +106,54 @@ internal class VirtualKeyboardRenderer {
         }
 
         for (k in host.mArcKeys) {
+            if (k.isTouchScrollPad && (!touchScrollEnabled || k.rect.width() <= 0)) continue
             val r = k.rect
             val top = r.top + slideOffset
             val bottom = r.bottom + slideOffset
 
-            drawKeySurface(canvas, r.left.toFloat(), top, r.right.toFloat(), bottom, cr, k, alpha, false, theme, density)
+            drawKeySurface(canvas, r.left.toFloat(), top, r.right.toFloat(), bottom, cr, k, alpha, k.isActionKey, theme, density)
 
-            textPaint.color = resolveKeyTextColor(k)
-            textPaint.alpha = alpha
-            textPaint.textSize = 16f * density
-            textPaint.isFakeBoldText = false
-            val cx = r.centerX().toFloat()
-            val cy = ((top + bottom) / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
-            val display = getLetterDisplay(k, symbolLayer, capsOrShiftActive)
-            canvas.drawText(display, cx, cy, textPaint)
+            if (!k.isActionKey) {
+                textPaint.color = resolveKeyTextColor(k)
+                textPaint.alpha = alpha
+                textPaint.textSize = 16f * density
+                textPaint.isFakeBoldText = false
+                val cx = r.centerX().toFloat()
+                val cy = ((top + bottom) / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
+                val display = getLetterDisplay(k, symbolLayer, capsOrShiftActive)
+                canvas.drawText(display, cx, cy, textPaint)
 
-            k.longPressNumber?.let { num ->
-                subTextPaint.alpha = (0xCC * (alpha / 255f)).roundToInt()
-                subTextPaint.textSize = 9f * density
-                canvas.drawText(num, r.right - 6f * density, top + 11f * density, subTextPaint)
+                k.longPressNumber?.let { num ->
+                    subTextPaint.alpha = (0xCC * (alpha / 255f)).roundToInt()
+                    subTextPaint.textSize = 9f * density
+                    canvas.drawText(num, r.right - 6f * density, top + 11f * density, subTextPaint)
+                }
+                continue
             }
-        }
 
-        host.mCapsKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            VirtualKeyboardIcons.drawShiftIcon(
-                canvas, iconPaint, MD_ON_SURFACE_VARIANT,
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                k.rect.height() * 0.42f, alpha, density, capsState
-            )
-        }
-        host.mBkspKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            VirtualKeyboardIcons.drawBackspaceIcon(
-                canvas, iconPaint, MD_ON_SURFACE_VARIANT,
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                k.rect.height() * 0.40f, alpha, density
-            )
-        }
-        host.mEnterKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            VirtualKeyboardIcons.drawEnterIcon(
-                canvas, iconPaint, MD_ON_SURFACE_VARIANT,
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                k.rect.height() * 0.40f, alpha, density
-            )
-        }
-        host.mSymbolToggleKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            drawCenteredLabel(
-                canvas, k.currentLabel.orEmpty(),
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                COLOR_SECONDARY, 12.5f * density, alpha
-            )
-        }
-        host.mCommaKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            drawCenteredLabel(
-                canvas, ",",
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                COLOR_TEXT_MUTED, 14f * density, alpha
-            )
-        }
-        host.mPeriodKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            drawCenteredLabel(
-                canvas, ".",
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                COLOR_TEXT_MUTED, 14f * density, alpha
-            )
-        }
-        host.mLeftSpaceKey?.let { drawSpecialButton(canvas, it, alpha, slideOffset, cr, theme, density) }
-        host.mMinusKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            drawCenteredLabel(
-                canvas, "-",
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset,
-                COLOR_TEXT_MUTED, 14f * density, alpha
-            )
-        }
-        host.mRightSpaceKey?.let { drawSpecialButton(canvas, it, alpha, slideOffset, cr, theme, density) }
-        host.mCornerDismissKey?.let { k ->
-            drawSpecialButton(canvas, k, alpha, slideOffset, cr, theme, density)
-            VirtualKeyboardIcons.drawDismissIcon(
-                canvas, iconPaint, COLOR_PRIMARY,
-                k.rect.centerX().toFloat(), k.rect.centerY() + slideOffset, alpha, density
-            )
-        }
-
-        if (touchScrollEnabled) {
-            host.mTouchScrollPadKey?.takeIf { it.rect.width() > 0 }?.let { pad ->
-                drawSpecialButton(canvas, pad, alpha, slideOffset, cr, theme, density)
-                drawScrollPadGlyph(canvas, pad, slideOffset, alpha, density)
+            val cx = r.centerX().toFloat()
+            val cy = r.centerY() + slideOffset
+            when {
+                k.isTouchScrollPad -> drawScrollPadGlyph(canvas, k, slideOffset, alpha, density)
+                k.isSpace -> Unit
+                k.isCornerDismiss -> VirtualKeyboardIcons.drawDismissIcon(
+                    canvas, iconPaint, COLOR_PRIMARY, cx, cy, alpha, density
+                )
+                k.internalLabel == "Caps" -> VirtualKeyboardIcons.drawShiftIcon(
+                    canvas, iconPaint, MD_ON_SURFACE_VARIANT, cx, cy, r.height() * 0.42f, alpha, density, capsState
+                )
+                k.internalLabel == "BKSP" -> VirtualKeyboardIcons.drawBackspaceIcon(
+                    canvas, iconPaint, MD_ON_SURFACE_VARIANT, cx, cy, r.height() * 0.40f, alpha, density
+                )
+                k.internalLabel == "Enter" -> VirtualKeyboardIcons.drawEnterIcon(
+                    canvas, iconPaint, MD_ON_SURFACE_VARIANT, cx, cy, r.height() * 0.40f, alpha, density
+                )
+                k.isSymbolToggle -> drawCenteredLabel(
+                    canvas, k.currentLabel.orEmpty(), cx, cy, COLOR_SECONDARY, 12.5f * density, alpha
+                )
+                else -> drawCenteredLabel(
+                    canvas, k.currentLabel ?: k.defaultLabel, cx, cy, COLOR_TEXT_MUTED, 14f * density, alpha
+                )
             }
         }
 
@@ -267,19 +223,6 @@ internal class VirtualKeyboardRenderer {
         canvas.drawLine(padCx + 4f * density, padCy - trackH + 5f * density, padCx, padCy - trackH, iconPaint)
         canvas.drawLine(padCx - 4f * density, padCy + trackH - 5f * density, padCx, padCy + trackH, iconPaint)
         canvas.drawLine(padCx + 4f * density, padCy + trackH - 5f * density, padCx, padCy + trackH, iconPaint)
-    }
-
-    private fun drawSpecialButton(
-        canvas: Canvas,
-        k: VirtualKeyboardKey,
-        alpha: Int,
-        slideOffset: Float,
-        cr: Float,
-        theme: Int,
-        density: Float
-    ) {
-        val r = k.rect
-        drawKeySurface(canvas, r.left.toFloat(), r.top + slideOffset, r.right.toFloat(), r.bottom + slideOffset, cr, k, alpha, true, theme, density)
     }
 
     private fun drawKeySurface(

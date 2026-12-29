@@ -3,7 +3,6 @@ package com.wayshim.consumer
 import android.net.LocalServerSocket
 import android.os.IBinder
 import android.os.Process
-import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -95,6 +94,12 @@ class GamepadInputLease private constructor(args: Array<String>) {
         return device()?.isEnabled == true
     }
 
+    private fun verifyEnabled(target: Boolean) {
+        check(sameIdentity(device()) && enabled() == target) {
+            "InputReader state change failed (expected enabled=$target)"
+        }
+    }
+
     @Synchronized
     private fun acquire() {
         check(!closing) { "Controller lease already closing" }
@@ -110,21 +115,11 @@ class GamepadInputLease private constructor(args: Array<String>) {
         if (enabled()) {
             restore = true
             disable.invoke(input, deviceId)
-            waitEnabled(false)
+            verifyEnabled(false)
         }
         check(sameDevice()) { "Controller identity changed during suppression" }
         check(!enabled()) { "Android controller suppression was not retained" }
         Log.i(TAG, "Android controller $deviceId suppressed for $devicePath; raw evdev stays in container")
-    }
-
-    private fun waitEnabled(target: Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 1500
-        while (sameIdentity(device()) && enabled() != target) {
-            if (SystemClock.uptimeMillis() >= deadline) {
-                throw IllegalStateException("InputReader state change timed out")
-            }
-            Thread.sleep(20)
-        }
     }
 
     @Synchronized
@@ -135,7 +130,7 @@ class GamepadInputLease private constructor(args: Array<String>) {
             try {
                 if (sameIdentity(device())) {
                     enable.invoke(input, deviceId)
-                    waitEnabled(true)
+                    verifyEnabled(true)
                 }
                 restore = false
                 return true
@@ -148,7 +143,6 @@ class GamepadInputLease private constructor(args: Array<String>) {
 
     companion object {
         private const val TAG = "WayshimGamepad"
-        private const val TIMEOUT_MS = 6000
 
         /** Called by app_process as root, never by an Activity in the app process. */
         @JvmStatic
@@ -170,19 +164,16 @@ class GamepadInputLease private constructor(args: Array<String>) {
                             current.acquire()
                             output.write(1)
                             output.flush()
-                            var lastBeat = SystemClock.uptimeMillis()
                             val fd = StructPollfd().apply {
                                 fd = FileDescriptor.`in`
                                 events = OsConstants.POLLIN.toShort()
                             }
-                            val beat = ByteArray(64)
+                            val cmd = ByteArray(64)
                             var endReason: String
                             leaseLoop@ while (true) {
                                 fd.revents = 0
-                                val silence = SystemClock.uptimeMillis() - lastBeat
-                                val waitMs = (TIMEOUT_MS - silence).coerceIn(0L, 500L).toInt()
                                 try {
-                                    Os.poll(arrayOf(fd), waitMs)
+                                    Os.poll(arrayOf(fd), -1)
                                 } catch (error: ErrnoException) {
                                     if (error.errno == OsConstants.EINTR) continue
                                     throw error
@@ -193,23 +184,17 @@ class GamepadInputLease private constructor(args: Array<String>) {
                                     break
                                 }
                                 if ((revents and OsConstants.POLLIN) != 0) {
-                                    val count = input.read(beat)
+                                    val count = input.read(cmd)
                                     if (count < 0) {
                                         endReason = "helper EOF"
                                         break
                                     }
-                                    if (count > 0) lastBeat = SystemClock.uptimeMillis()
                                     for (i in 0 until count) {
-                                        if (beat[i] == 'R'.code.toByte()) {
+                                        if (cmd[i] == 'R'.code.toByte()) {
                                             endReason = "helper released the session"
                                             break@leaseLoop
                                         }
                                     }
-                                }
-                                val currentSilence = SystemClock.uptimeMillis() - lastBeat
-                                if (currentSilence >= TIMEOUT_MS) {
-                                    endReason = "helper heartbeat timed out after $currentSilence ms"
-                                    break
                                 }
                                 if (!current.sameDevice()) {
                                     endReason = "controller disconnected or replaced"

@@ -59,9 +59,6 @@ class WayshimRootHost internal constructor(
     private val gamepadLeaseLock = Any()
     private val gamepadLeaseProcesses = ArrayList<Process>()
     private val gamepadLeaseStreams = ArrayList<OutputStream>()
-    private var gamepadHeartbeatThread: Thread? = null
-    @Volatile
-    private var gamepadLeasesRunning = false
 
     private constructor(expectedClientUid: Int) : this(expectedClientUid, NATIVE_OPS)
 
@@ -726,11 +723,6 @@ class WayshimRootHost internal constructor(
                 synchronized(gamepadLeaseLock) {
                     gamepadLeaseProcesses.addAll(startedProcs)
                     gamepadLeaseStreams.addAll(startedStreams)
-                    gamepadLeasesRunning = true
-                    gamepadHeartbeatThread = Thread({ runGamepadLeaseHeartbeat() }, "WayshimGamepadBeat").apply {
-                        isDaemon = true
-                        start()
-                    }
                 }
             }
         } catch (t: Throwable) {
@@ -738,47 +730,15 @@ class WayshimRootHost internal constructor(
         }
     }
 
-    private fun runGamepadLeaseHeartbeat() {
-        while (gamepadLeasesRunning) {
-            try {
-                Thread.sleep(1500L)
-            } catch (_: InterruptedException) {
-                if (!gamepadLeasesRunning) break
-            }
-            if (!gamepadLeasesRunning) break
-            synchronized(gamepadLeaseLock) {
-                for (i in gamepadLeaseStreams.size - 1 downTo 0) {
-                    val out = gamepadLeaseStreams[i]
-                    try {
-                        out.write('H'.code)
-                        out.flush()
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "GamepadInputLease heartbeat failed; dropping stream", t)
-                        gamepadLeaseStreams.removeAt(i)
-                        gamepadLeaseProcesses.removeAt(i).destroyForcibly()
-                    }
-                }
-                if (gamepadLeaseStreams.isEmpty()) {
-                    gamepadLeasesRunning = false
-                }
-            }
-        }
-    }
-
     private fun stopGamepadLeases() {
         val procs: List<Process>
         val streams: List<OutputStream>
-        val beat: Thread?
         synchronized(gamepadLeaseLock) {
-            gamepadLeasesRunning = false
-            beat = gamepadHeartbeatThread
-            gamepadHeartbeatThread = null
             procs = gamepadLeaseProcesses.toList()
             streams = gamepadLeaseStreams.toList()
             gamepadLeaseProcesses.clear()
             gamepadLeaseStreams.clear()
         }
-        beat?.interrupt()
         for (out in streams) {
             try {
                 out.write('R'.code)

@@ -54,17 +54,6 @@ class VirtualKeyboardView(context: Context) : View(context) {
     @JvmField internal val keys: MutableList<VirtualKeyboardKey> = ArrayList()
     @JvmField internal val mArcKeys: MutableList<VirtualKeyboardKey> = ArrayList()
     @JvmField internal val mWingKeys: MutableList<VirtualKeyboardKey> = ArrayList()
-    @JvmField internal var mLeftSpaceKey: VirtualKeyboardKey? = null
-    @JvmField internal var mRightSpaceKey: VirtualKeyboardKey? = null
-    @JvmField internal var mCommaKey: VirtualKeyboardKey? = null
-    @JvmField internal var mPeriodKey: VirtualKeyboardKey? = null
-    @JvmField internal var mMinusKey: VirtualKeyboardKey? = null
-    @JvmField internal var mCapsKey: VirtualKeyboardKey? = null
-    @JvmField internal var mEnterKey: VirtualKeyboardKey? = null
-    @JvmField internal var mBkspKey: VirtualKeyboardKey? = null
-    @JvmField internal var mSymbolToggleKey: VirtualKeyboardKey? = null
-    @JvmField internal var mCornerDismissKey: VirtualKeyboardKey? = null
-    @JvmField internal var mTouchScrollPadKey: VirtualKeyboardKey? = null
 
     @JvmField var mSplitLeftPctX = 0f
     @JvmField var mSplitLeftPctY = 0f
@@ -332,34 +321,12 @@ class VirtualKeyboardView(context: Context) : View(context) {
         keys.forEach { it.modActive = false; it.pressed = false }
         mArcKeys.forEach { it.modActive = false; it.pressed = false }
         mWingKeys.forEach { it.pressed = false; it.modActive = false }
-        listOf(
-            mLeftSpaceKey, mRightSpaceKey, mCommaKey, mPeriodKey, mMinusKey,
-            mCapsKey, mEnterKey, mBkspKey, mSymbolToggleKey, mCornerDismissKey
-        ).forEach { it?.pressed = false }
     }
 
     private fun initKeys() {
         VirtualKeyboardKey.buildStandardKeys(keys)
         initArcKeys()
         initTopWings()
-
-        mLeftSpaceKey = VirtualKeyboardKey("", KeyEvent.KEYCODE_SPACE, 1f, false).apply {
-            isSpace = true
-            internalLabel = "SpaceL"
-        }
-        mRightSpaceKey = VirtualKeyboardKey("", KeyEvent.KEYCODE_SPACE, 1f, false).apply {
-            isSpace = true
-            internalLabel = "SpaceR"
-        }
-        mCommaKey = VirtualKeyboardKey(",", KeyEvent.KEYCODE_COMMA, 1f, false).apply { internalLabel = "," }
-        mPeriodKey = VirtualKeyboardKey(".", KeyEvent.KEYCODE_PERIOD, 1f, false).apply { internalLabel = "." }
-        mMinusKey = VirtualKeyboardKey("-", KeyEvent.KEYCODE_MINUS, 1f, false).apply { internalLabel = "-" }
-        mCapsKey = VirtualKeyboardKey("Caps", KeyEvent.KEYCODE_CAPS_LOCK, 1f, false).apply { internalLabel = "Caps" }
-        mEnterKey = VirtualKeyboardKey("Enter", KeyEvent.KEYCODE_ENTER, 1f, false).apply { internalLabel = "Enter" }
-        mBkspKey = VirtualKeyboardKey("BKSP", KeyEvent.KEYCODE_DEL, 1f, false).apply { internalLabel = "BKSP" }
-        mSymbolToggleKey = VirtualKeyboardKey("?123", KeyEvent.KEYCODE_UNKNOWN, 1f, false).apply { isSymbolToggle = true }
-        mCornerDismissKey = VirtualKeyboardKey("DOWN", KeyEvent.KEYCODE_UNKNOWN, 1f, false).apply { isCornerDismiss = true }
-        mTouchScrollPadKey = VirtualKeyboardKey("SCROLL", KeyEvent.KEYCODE_UNKNOWN, 1f, false).apply { isTouchScrollPad = true }
     }
 
     fun isRightHanded(): Boolean = "right" == prefs().getString(KEY_KEYBOARD_HANDEDNESS, "left")
@@ -671,8 +638,8 @@ class VirtualKeyboardView(context: Context) : View(context) {
 
             if (!isSplitArcMode && action == MotionEvent.ACTION_DOWN && y < dragHandleHeight) {
                 isDragging = true
-                lastRawX = x
-                lastRawY = y
+                lastRawX = event.rawX
+                lastRawY = event.rawY
                 bringToFront()
                 return true
             }
@@ -680,10 +647,18 @@ class VirtualKeyboardView(context: Context) : View(context) {
             if (!isSplitArcMode && isDragging) {
                 when (action) {
                     MotionEvent.ACTION_MOVE -> {
-                        translationX += event.x - lastRawX
-                        translationY += event.y - lastRawY
-                        lastRawX = event.x
-                        lastRawY = event.y
+                        val dx = event.rawX - lastRawX
+                        val dy = event.rawY - lastRawY
+                        val pp = parent as? View
+                        if (pp != null && pp.width > width && pp.height > height) {
+                            translationX = (translationX + dx).coerceIn(0f, (pp.width - width).toFloat())
+                            translationY = (translationY + dy).coerceIn(0f, (pp.height - height).toFloat())
+                        } else {
+                            translationX += dx
+                            translationY += dy
+                        }
+                        lastRawX = event.rawX
+                        lastRawY = event.rawY
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         isDragging = false
@@ -736,7 +711,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
 
         if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
 
-        if (hitKey === mTouchScrollPadKey) {
+        if (hitKey.isTouchScrollPad) {
             mIsTouchScrolling = true
             mTouchScrollPointerId = pointerId
             mTouchScrollLastY = touchY
@@ -746,12 +721,12 @@ class VirtualKeyboardView(context: Context) : View(context) {
             return true
         }
 
-        if (hitKey === mCornerDismissKey || hitKey.isCornerDismiss) {
+        if (hitKey.isCornerDismiss) {
             hideWithAnimation(null)
             return true
         }
 
-        if (hitKey === mSymbolToggleKey || hitKey.isSymbolToggle) {
+        if (hitKey.isSymbolToggle) {
             mSymbolLayer = if (mSymbolLayer == 0) 1 else 0
             mAutoReturnToAbcOnSpace = false
             initArcKeys()
@@ -760,7 +735,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
             return true
         }
 
-        if (hitKey === mCapsKey || "Caps" == hitKey.internalLabel) {
+        if ("Caps" == hitKey.internalLabel) {
             if (mSymbolLayer == 1 || mSymbolLayer == 2) {
                 mSymbolLayer = if (mSymbolLayer == 1) 2 else 1
                 initArcKeys()
@@ -792,7 +767,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
             return true
         }
 
-        if (hitKey === mLeftSpaceKey || hitKey === mRightSpaceKey) {
+        if (hitKey.isSpace) {
             activePointers.put(pointerId, hitKey)
             hitKey.pressed = true
             mSpaceSwipeActive = false
@@ -842,13 +817,13 @@ class VirtualKeyboardView(context: Context) : View(context) {
         val released = activePointers.get(pointerId)
             ?: return mIsTouchScrolling || activePointers.size() > 0
 
-        if (released === mTouchScrollPadKey || pointerId == mTouchScrollPointerId) {
+        if (released.isTouchScrollPad || pointerId == mTouchScrollPointerId) {
             mIsTouchScrolling = false
             mTouchScrollPointerId = -1
-            mTouchScrollPadKey?.pressed = false
+            mArcKeys.forEach { if (it.isTouchScrollPad) it.pressed = false }
             activePointers.remove(pointerId)
             invalidate()
-            if (released === mTouchScrollPadKey) return true
+            if (released.isTouchScrollPad) return true
         }
 
         when {
@@ -869,7 +844,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
                 val act = released.customAction
                 if (act != null) dispatchWingAction(act, false) else sendKey(released.currentKeyCode, false)
             }
-            released === mLeftSpaceKey || released === mRightSpaceKey -> {
+            released.isSpace -> {
                 if (mSpaceSwipeActive) {
                     mSpaceSwipeActive = false
                 } else if (hasAnyActiveModifier()) {
@@ -931,13 +906,13 @@ class VirtualKeyboardView(context: Context) : View(context) {
         for (i in 0 until activePointers.size()) {
             val pid = activePointers.keyAt(i)
             val key = activePointers.valueAt(i)
-            if (key === mTouchScrollPadKey) continue
+            if (key.isTouchScrollPad) continue
             val idx = event.findPointerIndex(pid)
             if (idx < 0) continue
             val px = event.getX(idx)
             val py = event.getY(idx)
 
-            if (key === mLeftSpaceKey || key === mRightSpaceKey) {
+            if (key.isSpace) {
                 if (!mSpaceSwipeActive && abs(px - mSpaceDragStartX) > 10f * density) {
                     mSpaceSwipeActive = true
                     mSpaceLastMoveX = px
@@ -983,15 +958,15 @@ class VirtualKeyboardView(context: Context) : View(context) {
         mLongPressHandler.removeCallbacksAndMessages(null)
         mIsTouchScrolling = false
         mTouchScrollPointerId = -1
-        mTouchScrollPadKey?.pressed = false
+        mArcKeys.forEach { if (it.isTouchScrollPad) it.pressed = false }
         for (i in 0 until activePointers.size()) {
             val key = activePointers.valueAt(i)
             key.pressed = false
             key.longPressFired = false
-            if (key === mTouchScrollPadKey) continue
+            if (key.isTouchScrollPad) continue
             if (key.comboFired) {
                 key.comboFired = false
-            } else if (key !== mLeftSpaceKey && key !== mRightSpaceKey) {
+            } else if (!key.isSpace) {
                 releaseKey(key)
             }
         }

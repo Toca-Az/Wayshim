@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  * Pure architectural drafting canvas renderer and first-time notice dialog
  * helper for [HudOverlayView].
  */
-internal class HudDraftingRenderer(density: Float) {
+internal class HudDraftingRenderer(private val mContext: Context, density: Float) {
     private val mGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF5B1987.toInt()
         strokeWidth = 2f
@@ -169,7 +169,7 @@ internal class HudDraftingRenderer(density: Float) {
         canvas.drawRect(r, mQuickActionBgPaint)
 
         mQuickActionTextPaint.color = iconColor
-        HudVectorIcons.drawIcon(canvas, iconId, x + w * 0.5f, y + h * 0.5f, 15f * density, mQuickActionTextPaint)
+        HudVectorIcons.drawIcon(mContext, canvas, iconId, x + w * 0.5f, y + h * 0.5f, 15f * density, mQuickActionTextPaint)
     }
 
     companion object {

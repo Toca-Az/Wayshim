@@ -133,7 +133,7 @@ class HudFreeformButtonView(
         val iconId = model.iconId
         if (!iconId.isNullOrEmpty() && HudVectorIcons.ICON_NONE != iconId) {
             mPaint.color = if (mIsPressed) 0xFFFFFFFF.toInt() else model.resolveTextColor()
-            HudVectorIcons.drawIcon(canvas, iconId, w * 0.5f, h * 0.5f, minOf(w, h) * 0.46f, mPaint)
+            HudVectorIcons.drawIcon(context, canvas, iconId, w * 0.5f, h * 0.5f, minOf(w, h) * 0.46f, mPaint)
         } else {
             mTextPaint.color = if (mIsPressed) 0xFFFFFFFF.toInt() else model.resolveTextColor()
             val label = model.label

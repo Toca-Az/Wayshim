@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:background="#5B1987" />
+
+    <LinearLayout
+        android:id="@+id/inspector_center_area"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/inspector_sidebar"
+            android:layout_width="102dp"
+            android:layout_height="match_parent"
+            android:background="#F5F2F8"
+            android:orientation="vertical"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/tab_transform"
+                style="@style/HudInspectorTab"
+                android:text="@string/hud_editor_transform" />
+
+            <TextView
+                android:id="@+id/tab_label"
+                style="@style/HudInspectorTab"
+                android:text="@string/hud_editor_label" />
+
+            <TextView
+                android:id="@+id/tab_event"
+                style="@style/HudInspectorTab"
+                android:text="@string/hud_editor_event" />
+
+            <TextView
+                android:id="@+id/tab_style"
+                style="@style/HudInspectorTab"
+                android:text="@string/hud_editor_style" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="#D9D9D9" />
+
+        <FrameLayout
+            android:id="@+id/inspector_tab_content"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:padding="10dp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#121212" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="#FFFFFF"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/inspector_drag_handle"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:clickable="true"
+            android:gravity="center"
+            android:text="⋮⋮"
+            android:textColor="#4A4256"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_preview"
+            style="@style/HudInspectorFooterButton"
+            android:background="#5B1987"
+            android:text="@string/hud_editor_preview"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btn_delete"
+            style="@style/HudInspectorFooterButton"
+            android:background="@drawable/btn_editorial_secondary"
+            android:text="@string/hud_editor_delete"
+            android:textColor="#121212" />
+
+        <Button
+            android:id="@+id/btn_copy"
+            style="@style/HudInspectorFooterButton"
+            android:background="@drawable/btn_editorial_secondary"
+            android:text="@string/hud_editor_copy"
+            android:textColor="#121212" />
+
+        <Button
+            android:id="@+id/btn_cancel"
+            style="@style/HudInspectorFooterButton"
+            android:background="@drawable/btn_editorial_secondary"
+            android:text="@string/hud_overlay_cancel"
+            android:textColor="#121212" />
+
+        <Button
+            android:id="@+id/btn_done"
+            style="@style/HudInspectorFooterButton"
+            android:background="#5B1987"
+            android:text="@string/hud_editor_done"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/inspector_resize_handle"
+            android:layout_width="28dp"
+            android:layout_height="32dp"
+            android:contentDescription="@string/hud_resize_panel"
+            android:gravity="center"
+            android:text="◢"
+            android:textColor="#4A4256"
+            android:textSize="18sp" />
+    </LinearLayout>
+</merge>

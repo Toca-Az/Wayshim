@@ -63,7 +63,7 @@ class HudOverlayView(
     private val mSnapEngine = SnapGeometryEngine(resources.displayMetrics.density)
     private var mSnapEnabled = true
     private var mLayoutSlot = 0
-    private val mDraftingRenderer = HudDraftingRenderer(resources.displayMetrics.density)
+    private val mDraftingRenderer = HudDraftingRenderer(context, resources.displayMetrics.density)
     private val mActiveVerticalGuides = ArrayList<Float>()
     private val mActiveHorizontalGuides = ArrayList<Float>()
     private val mEmptyGuides = emptyList<Float>()

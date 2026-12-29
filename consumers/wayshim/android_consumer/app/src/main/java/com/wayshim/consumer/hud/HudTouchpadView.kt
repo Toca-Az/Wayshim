@@ -126,7 +126,7 @@ class HudTouchpadView(
         val cy = h * 0.5f
         if (variant == 1) {
             mPaint.color = Color.WHITE
-            HudVectorIcons.drawIcon(canvas, HudVectorIcons.ICON_MOUSE_L, cx, cy, 26f * density, mPaint)
+            HudVectorIcons.drawIcon(context, canvas, HudVectorIcons.ICON_MOUSE_L, cx, cy, 26f * density, mPaint)
         } else {
             val armLen = 7f * density
             val gap = 2.5f * density

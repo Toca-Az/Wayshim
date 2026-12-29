@@ -465,32 +465,28 @@ class VirtualKeyboardView(context: Context) : View(context) {
     }
 
     private fun applySymbolLayer() {
-        try {
-            for (k in keys) {
-                val sym = k.symbolChar
-                if (k.hasSymbol && sym != null) {
-                    if (symbolLayerActive) {
-                        k.currentLabel = sym
-                        k.currentKeyCode = getKeyCodeForSymbol(sym)
-                    } else {
-                        k.currentLabel = k.defaultLabel
-                        k.currentKeyCode = k.defaultKeyCode
-                    }
-                }
-                when (k.internalLabel) {
-                    "ShiftL", "ShiftR" -> k.modActive = leftShiftOn
-                    "CtrlL" -> k.modActive = leftCtrlOn
-                    "AltL" -> k.modActive = leftAltOn
-                    "Caps" -> k.modActive = mCapsState != CAPS_OFF
+        for (k in keys) {
+            val sym = k.symbolChar
+            if (k.hasSymbol && sym != null) {
+                if (symbolLayerActive) {
+                    k.currentLabel = sym
+                    k.currentKeyCode = getKeyCodeForSymbol(sym)
+                } else {
+                    k.currentLabel = k.defaultLabel
+                    k.currentKeyCode = k.defaultKeyCode
                 }
             }
-            for (k in mWingKeys) {
-                if ("Caps" == k.internalLabel) k.modActive = mCapsState != CAPS_OFF
+            when (k.internalLabel) {
+                "ShiftL", "ShiftR" -> k.modActive = leftShiftOn
+                "CtrlL" -> k.modActive = leftCtrlOn
+                "AltL" -> k.modActive = leftAltOn
+                "Caps" -> k.modActive = mCapsState != CAPS_OFF
             }
-            invalidate()
-        } catch (e: Exception) {
-            Log.e(TAG, "applySymbolLayer error", e)
         }
+        for (k in mWingKeys) {
+            if ("Caps" == k.internalLabel) k.modActive = mCapsState != CAPS_OFF
+        }
+        invalidate()
     }
 
     private fun getKeyCodeForSymbol(symbol: String): Int {
@@ -524,6 +520,13 @@ class VirtualKeyboardView(context: Context) : View(context) {
         }
     }
 
+    private fun sendSymbolTap(info: KeyboardKeySpecs.SymbolInfo) {
+        if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, true)
+        sendKey(info.baseKeyCode, true)
+        sendKey(info.baseKeyCode, false)
+        if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, false)
+    }
+
     private fun executeCombination(targetKey: VirtualKeyboardKey) {
         val mods = ArrayList<VirtualKeyboardKey>()
         val all = ArrayList<VirtualKeyboardKey>(keys.size + mArcKeys.size + mWingKeys.size).apply {
@@ -544,17 +547,16 @@ class VirtualKeyboardView(context: Context) : View(context) {
 
         val lbl = targetKey.currentLabel ?: targetKey.defaultLabel
         val info = KeyboardKeySpecs.SYMBOL_MAP[lbl]
-        if (info != null) {
-            if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, true)
-            sendKey(info.baseKeyCode, true)
-            sendKey(info.baseKeyCode, false)
-            if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, false)
-        } else if (targetKey.isWing && targetKey.customAction != null) {
-            dispatchWingAction(targetKey.customAction, true)
-            dispatchWingAction(targetKey.customAction, false)
-        } else {
-            sendKey(targetKey.currentKeyCode, true)
-            sendKey(targetKey.currentKeyCode, false)
+        when {
+            info != null -> sendSymbolTap(info)
+            targetKey.isWing && targetKey.customAction != null -> {
+                dispatchWingAction(targetKey.customAction, true)
+                dispatchWingAction(targetKey.customAction, false)
+            }
+            else -> {
+                sendKey(targetKey.currentKeyCode, true)
+                sendKey(targetKey.currentKeyCode, false)
+            }
         }
 
         for (i in mods.size - 1 downTo 0) sendKeyData(mods[i], false)
@@ -574,10 +576,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
         val info = KeyboardKeySpecs.SYMBOL_MAP[lbl]
         if (info != null) {
             if (isDown) {
-                if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, true)
-                sendKey(info.baseKeyCode, true)
-                sendKey(info.baseKeyCode, false)
-                if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, false)
+                sendSymbolTap(info)
                 if (mSymbolLayer > 0 && !(lbl.length == 1 && lbl[0].isDigit())) {
                     mAutoReturnToAbcOnSpace = true
                 }
@@ -887,19 +886,33 @@ class VirtualKeyboardView(context: Context) : View(context) {
                     }
                 }
             }
-            else -> {
-                val relCode = released.currentKeyCode
-                if (isDirectionKey(relCode) || relCode == KeyEvent.KEYCODE_MOVE_HOME || relCode == KeyEvent.KEYCODE_MOVE_END) {
-                    sendKey(relCode, false)
-                } else if (!isLeftModifier(released) && "Caps" != released.internalLabel) {
-                    dispatchNormalOrSymbolKey(released, false)
-                }
-            }
+            else -> releaseKey(released)
         }
         released.pressed = false
         activePointers.remove(pointerId)
         invalidate()
         return true
+    }
+
+    private fun releaseKey(key: VirtualKeyboardKey) {
+        if (key.isWing && key.customAction != null) {
+            if (!(isLeftModifier(key) && HudAction.TYPE_MODIFIER == key.customAction!!.type)) {
+                dispatchWingAction(key.customAction, false)
+            }
+            return
+        }
+        val kc = key.currentKeyCode
+        if (isDirectionKey(kc) || kc == KeyEvent.KEYCODE_MOVE_HOME || kc == KeyEvent.KEYCODE_MOVE_END) {
+            sendKey(kc, false)
+        } else if (!isLeftModifier(key) && "Caps" != key.internalLabel) {
+            dispatchNormalOrSymbolKey(key, false)
+        }
+    }
+
+    private fun emitSpaceSwipeStep(keyCode: Int) {
+        sendKey(keyCode, true)
+        sendKey(keyCode, false)
+        if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     private fun handlePointerMove(event: MotionEvent): Boolean {
@@ -925,8 +938,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
             val py = event.getY(idx)
 
             if (key === mLeftSpaceKey || key === mRightSpaceKey) {
-                val totalDx = px - mSpaceDragStartX
-                if (!mSpaceSwipeActive && abs(totalDx) > 10f * density) {
+                if (!mSpaceSwipeActive && abs(px - mSpaceDragStartX) > 10f * density) {
                     mSpaceSwipeActive = true
                     mSpaceLastMoveX = px
                 }
@@ -934,16 +946,12 @@ class VirtualKeyboardView(context: Context) : View(context) {
                     var delta = px - mSpaceLastMoveX
                     val stepPx = 9f * density
                     while (delta >= stepPx) {
-                        sendKey(KeyEvent.KEYCODE_DPAD_RIGHT, true)
-                        sendKey(KeyEvent.KEYCODE_DPAD_RIGHT, false)
-                        if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        emitSpaceSwipeStep(KeyEvent.KEYCODE_DPAD_RIGHT)
                         delta -= stepPx
                         mSpaceLastMoveX += stepPx
                     }
                     while (delta <= -stepPx) {
-                        sendKey(KeyEvent.KEYCODE_DPAD_LEFT, true)
-                        sendKey(KeyEvent.KEYCODE_DPAD_LEFT, false)
-                        if (isHapticEnabled()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        emitSpaceSwipeStep(KeyEvent.KEYCODE_DPAD_LEFT)
                         delta += stepPx
                         mSpaceLastMoveX -= stepPx
                     }
@@ -958,17 +966,8 @@ class VirtualKeyboardView(context: Context) : View(context) {
                 key.pressed = false
                 if (key.comboFired) {
                     key.comboFired = false
-                } else if (key.isWing && key.customAction != null) {
-                    if (!(isLeftModifier(key) && HudAction.TYPE_MODIFIER == key.customAction!!.type)) {
-                        dispatchWingAction(key.customAction, false)
-                    }
-                } else if (!key.longPressFired && key !== mLeftSpaceKey && key !== mRightSpaceKey) {
-                    val kc = key.currentKeyCode
-                    if (isDirectionKey(kc) || kc == KeyEvent.KEYCODE_MOVE_HOME || kc == KeyEvent.KEYCODE_MOVE_END) {
-                        sendKey(kc, false)
-                    } else if (!isLeftModifier(key) && "Caps" != key.internalLabel) {
-                        dispatchNormalOrSymbolKey(key, false)
-                    }
+                } else if (!key.longPressFired) {
+                    releaseKey(key)
                 }
                 key.longPressFired = false
                 activePointers.remove(pid)
@@ -992,17 +991,8 @@ class VirtualKeyboardView(context: Context) : View(context) {
             if (key === mTouchScrollPadKey) continue
             if (key.comboFired) {
                 key.comboFired = false
-            } else if (key.isWing && key.customAction != null) {
-                if (!(isLeftModifier(key) && HudAction.TYPE_MODIFIER == key.customAction!!.type)) {
-                    dispatchWingAction(key.customAction, false)
-                }
             } else if (key !== mLeftSpaceKey && key !== mRightSpaceKey) {
-                val kc = key.currentKeyCode
-                if (isDirectionKey(kc) || kc == KeyEvent.KEYCODE_MOVE_HOME || kc == KeyEvent.KEYCODE_MOVE_END) {
-                    sendKey(kc, false)
-                } else if (!isLeftModifier(key) && "Caps" != key.internalLabel) {
-                    dispatchNormalOrSymbolKey(key, false)
-                }
+                releaseKey(key)
             }
         }
         activePointers.clear()

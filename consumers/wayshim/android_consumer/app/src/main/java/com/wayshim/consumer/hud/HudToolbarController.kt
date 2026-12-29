@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -96,31 +97,16 @@ internal class HudToolbarController(private val mHost: Host) {
         val ctx = mHost.getContext()
         val isLandscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(16))
-        }
-
-        root.addView(View(ctx).apply {
-            setBackgroundColor(ctx.getColor(R.color.violet))
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)).apply {
-            bottomMargin = dp(10)
-        })
-
-        root.addView(TextView(ctx).apply {
-            setText(R.string.hud_overlay_layout_options_title)
-            setTextColor(ctx.getColor(R.color.ink))
-            textSize = 17f
-            setTypeface(Typeface.SERIF, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(10))
-        })
+        val root = LayoutInflater.from(ctx).inflate(R.layout.dialog_hud_layout_options, null) as LinearLayout
+        val body = root.findViewById<LinearLayout>(R.id.layout_options_body)
+        val slotRow = root.findViewById<LinearLayout>(R.id.layout_slot_row)
+        val presetsBody = root.findViewById<LinearLayout>(R.id.layout_presets_body)
 
         val dialog = AlertDialog.Builder(ctx).setView(root).create()
         dialog.window?.setBackgroundDrawableResource(R.drawable.bg_editorial_popup)
 
-        EditorialUi.addSectionHeader(root, R.string.hud_editor_select_layout, "SLOTS", true)
+        EditorialUi.addSectionHeader(body, R.string.hud_editor_select_layout, "SLOTS", true)
 
-        val slotRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         for (s in 0 until 3) {
             val sb = EditorialUi.createCompactButton(
                 ctx,
@@ -138,12 +124,11 @@ internal class HudToolbarController(private val mHost: Host) {
                 if (s > 0) leftMargin = dp(6)
             })
         }
-        root.addView(slotRow)
 
-        EditorialUi.addSectionHeader(root, R.string.hud_editor_preset_actions, "PRESETS", false)
+        EditorialUi.addSectionHeader(presetsBody, R.string.hud_editor_preset_actions, "PRESETS", false)
 
         EditorialUi.addTextActionRow(
-            root,
+            presetsBody,
             R.string.hud_editor_portrait_layout,
             null,
             R.string.hud_editor_portrait_layout
@@ -158,7 +143,7 @@ internal class HudToolbarController(private val mHost: Host) {
         }
 
         EditorialUi.addTextActionRow(
-            root,
+            presetsBody,
             R.string.hud_editor_clear_layout,
             null,
             R.string.hud_editor_clear_layout
@@ -168,7 +153,7 @@ internal class HudToolbarController(private val mHost: Host) {
             mHost.onLayoutModified(true)
             EditorialUi.showToast(ctx, R.string.hud_overlay_layout_cleared)
         }
-        EditorialUi.addSectionEndRule(root)
+        EditorialUi.addSectionEndRule(presetsBody)
 
         mHost.hideInspector()
         dialog.show()
@@ -177,42 +162,12 @@ internal class HudToolbarController(private val mHost: Host) {
 
     private fun showAddWidgetChooser() {
         val ctx = mHost.getContext()
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(18))
-        }
-
-        root.addView(View(ctx).apply {
-            setBackgroundColor(ctx.getColor(R.color.violet))
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)).apply {
-            bottomMargin = dp(10)
-        })
-
-        root.addView(TextView(ctx).apply {
-            setText(R.string.hud_overlay_add_widget_title)
-            setTextColor(ctx.getColor(R.color.ink))
-            textSize = 17f
-            setTypeface(Typeface.SERIF, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(12))
-        })
+        val root = LayoutInflater.from(ctx).inflate(R.layout.dialog_hud_add_widget, null) as LinearLayout
+        val row1 = root.findViewById<LinearLayout>(R.id.widget_row_1)
+        val row2 = root.findViewById<LinearLayout>(R.id.widget_row_2)
 
         val dialog = AlertDialog.Builder(ctx).setView(root).create()
         dialog.window?.setBackgroundDrawableResource(R.drawable.bg_editorial_popup)
-
-        val row1 = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(8) }
-        }
-        val row2 = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
 
         fun addCard(row: LinearLayout, titleRes: Int, subRes: Int, kind: HudButton.WidgetKind, hasLeftMargin: Boolean) {
             val card = createWidgetChoiceCard(ctx, ctx.getString(titleRes), ctx.getString(subRes)) {
@@ -231,9 +186,6 @@ internal class HudToolbarController(private val mHost: Host) {
         addCard(row2, R.string.hud_editor_widget_slider, R.string.hud_editor_widget_scrollbar, HudButton.WidgetKind.SCROLLBAR, false)
         addCard(row2, R.string.hud_editor_widget_gesture, R.string.hud_editor_widget_swipe, HudButton.WidgetKind.SUPER_GESTURE, true)
         addCard(row2, R.string.hud_editor_widget_group, R.string.hud_editor_widget_container, HudButton.WidgetKind.GROUP, true)
-
-        root.addView(row1)
-        root.addView(row2)
 
         dialog.show()
         val isLandscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -383,7 +335,7 @@ internal class HudToolbarController(private val mHost: Host) {
                 mPaint.color = if (isExit) violet else ink
                 val density = resources.displayMetrics.density
                 val iconSize = 18f * density
-                HudVectorIcons.drawIcon(canvas, activeIcon, width * 0.5f, height * 0.5f, iconSize, mPaint)
+                HudVectorIcons.drawIcon(context, canvas, activeIcon, width * 0.5f, height * 0.5f, iconSize, mPaint)
 
                 if (HudVectorIcons.ICON_SNAP == iconId) {
                     mPaint.style = Paint.Style.FILL

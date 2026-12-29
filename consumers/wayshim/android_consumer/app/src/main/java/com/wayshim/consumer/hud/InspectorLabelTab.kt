@@ -230,7 +230,7 @@ internal class InspectorLabelTab(
             override fun onDraw(canvas: Canvas) {
                 super.onDraw(canvas)
                 p.color = iconColor
-                HudVectorIcons.drawIcon(canvas, iconId, width * 0.5f, height * 0.5f, height * 0.75f, p)
+                HudVectorIcons.drawIcon(context, canvas, iconId, width * 0.5f, height * 0.5f, height * 0.75f, p)
             }
         }
 

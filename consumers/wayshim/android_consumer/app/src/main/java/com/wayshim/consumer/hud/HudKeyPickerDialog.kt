@@ -44,7 +44,7 @@ object HudKeyPickerDialog {
         return keys.joinToString(" + ") { HudPropertyInspectorView.labelForEvdev(context, it) }
     }
 
-    private data class KeyEntry(val label: String, val action: HudAction)
+    internal data class KeyEntry(val label: String, val action: HudAction)
 
     @JvmStatic
     @JvmOverloads
@@ -149,14 +149,20 @@ object HudKeyPickerDialog {
         tabRow.addView(btnTabMods)
         tabRow.addView(btnTabCombo)
 
-        val cols = if (isLandscape) 5 else 3
         var activeTab = 0
 
         fun refreshCurrentTab() {
             val query = searchInput.text?.toString()?.trim()?.lowercase().orEmpty()
             val source = if (activeTab == 0) getStandardKeys() else getModsAndSystemKeys(context)
             val filtered = if (query.isEmpty()) source else source.filter { it.label.lowercase().contains(query) }
-            showGrid(context, contentContainer, filtered, listener, dialog, cols)
+            contentContainer.removeAllViews()
+            contentContainer.addView(
+                buildKeyGrid(context, filtered) { entry ->
+                    dialog.dismiss()
+                    listener?.onActionSelected(entry.action.copy(), entry.label)
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            )
         }
 
         searchInput.addTextChangedListener(object : TextWatcher {
@@ -231,15 +237,14 @@ object HudKeyPickerDialog {
         }
     }
 
-    private fun showGrid(
+    internal fun buildKeyGrid(
         ctx: Context,
-        container: LinearLayout,
         entries: List<KeyEntry>,
-        listener: OnActionSelectedListener?,
-        dialog: AlertDialog,
-        columns: Int
-    ) {
-        container.removeAllViews()
+        onEntryClick: (KeyEntry) -> Unit
+    ): ScrollView {
+        val isLandscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val columns = if (isLandscape) 5 else 3
+        val spacing = dp(ctx, if (isLandscape) 4 else 6)
 
         val scroll = ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = true
@@ -253,8 +258,6 @@ object HudKeyPickerDialog {
             })
         }
 
-        val isLandscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val spacing = dp(ctx, if (isLandscape) 4 else 6)
         val grid = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 2), dp(ctx, 4), dp(ctx, 12), dp(ctx, 6))
@@ -285,6 +288,7 @@ object HudKeyPickerDialog {
                 val entry = entries[idx]
                 val btn = Button(ctx, null, android.R.attr.buttonBarButtonStyle).apply {
                     text = entry.label
+                    isAllCaps = false
                     setTextColor(Color.WHITE)
                     background = GradientDrawable().apply {
                         cornerRadius = dp(ctx, 8).toFloat()
@@ -301,10 +305,7 @@ object HudKeyPickerDialog {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                         if (col > 0) leftMargin = spacing
                     }
-                    setOnClickListener {
-                        dialog.dismiss()
-                        listener?.onActionSelected(entry.action.copy(), entry.label)
-                    }
+                    setOnClickListener { onEntryClick(entry) }
                 }
                 rowView.addView(btn)
             }
@@ -314,7 +315,7 @@ object HudKeyPickerDialog {
             grid,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
-        container.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        return scroll
     }
 
     private fun getModsAndSystemKeys(context: Context): List<KeyEntry> = listOf(
@@ -351,29 +352,28 @@ object HudKeyPickerDialog {
         KeyEntry(context.getString(R.string.hud_system_scroll_down), HudAction.system("mouse_scroll_down"))
     )
 
+    internal val letterCodes = intArrayOf(
+        30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50,
+        49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44
+    )
+    internal val numCodes = intArrayOf(11, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+    internal val fCodes = intArrayOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88)
+    internal val punctLabels = arrayOf("`", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/")
+    internal val punctCodes = intArrayOf(41, 12, 13, 26, 27, 43, 39, 40, 51, 52, 53)
+
     private fun getStandardKeys(): List<KeyEntry> {
         val list = ArrayList<KeyEntry>()
-        val letterCodes = intArrayOf(
-            30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50,
-            49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44
-        )
         for (i in 0 until 26) {
             list.add(KeyEntry(('A' + i).toString(), HudAction.key(letterCodes[i])))
         }
-        val numCodes = intArrayOf(11, 2, 3, 4, 5, 6, 7, 8, 9, 10)
         for (i in 0..9) {
             list.add(KeyEntry(i.toString(), HudAction.key(numCodes[i])))
         }
-        val fCodes = intArrayOf(59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88)
         for (i in 1..12) {
             list.add(KeyEntry("F$i", HudAction.key(fCodes[i - 1])))
         }
 
-        addKeys(
-            list,
-            arrayOf("`", "-", "=", "[", "]", "\\", ";", "'", ",", ".", "/"),
-            intArrayOf(41, 12, 13, 26, 27, 43, 39, 40, 51, 52, 53)
-        )
+        addKeys(list, punctLabels, punctCodes)
 
         val shifted = arrayOf(
             "~", "!", "@", "#", "$", "%", "^", "&", "*",

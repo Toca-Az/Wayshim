@@ -10,8 +10,8 @@
 
 | 进程边界 | 运行身份 / 语言 | 核心职责 |
 | :--- | :--- | :--- |
-| **进程 1：Android App 进程** (`com.wayshim.wayland`) | 非特权 `u0_a*` / **Java**（及 `CameraServices` 加载的 C11 NDK 相机线程） | Activity/Surface 宿主、HUD/虚拟键盘/触控板 UI、Settings (`AppSettingsStore`)、Path B 输入转发、Camera2 NDK 采集、`ClipboardManager` 桥接。 |
-| **进程 2：特权 Root Host** (`WayshimRootHost`) | `su + app_process` (`uid=0`) / **Java + JNI + C11 + C++20** | 跨进程 Binder 服务端 (`HostBinder`)、接收容器 `SCM_RIGHTS` FD、运行 `libwayland_core.so`、Vulkan/AHB/ASurfaceControl 渲染输出、Root Native Input Pipeline (`evdev`)、`native_audio`、`clipboard_bridge`。 |
+| **进程 1：Android App 进程** (`com.wayshim.wayland`) | 非特权 `u0_a*` / **Kotlin**（及 `CameraServices` 加载的 C11 NDK 相机线程） | Activity/Surface 宿主、HUD/虚拟键盘/触控板 UI、Settings (`AppSettingsStore`)、Path B 输入转发、Camera2 NDK 采集、`ClipboardManager` 桥接。 |
+| **进程 2：特权 Root Host** (`WayshimRootHost`) | `su + app_process` (`uid=0`) / **Kotlin + JNI + C11 + C++20** | 跨进程 Binder 服务端 (`HostBinder`)、接收容器 `SCM_RIGHTS` FD、运行 `libwayland_core.so`、Vulkan/AHB/ASurfaceControl 渲染输出、Root Native Input Pipeline (`evdev`)、`native_audio`、`clipboard_bridge`。 |
 | **进程 3：Linux 容器** (`Debian13Base` 等) | 容器内 `root` / 用户态 | 运行 `wayshim-wayland-proxy`、Wayland/Xwayland 应用、PipeWire、`wayshim-clipboard-bridge`、Camera 客户端，通过 `AF_UNIX` 与 `/dev/input/*` 与宿主交互。 |
 
 > **关键设计约束**：`wayland_core/`（`libwayland_core.so`）为纯 C11 ABI（[wayland_core.h](../../wayland_core/include/wayland_core.h)）+ C++20 实现，严禁反向依赖 `consumers/` 或引入 `EGL/` 头文件；`CameraServices` 在 RootHost 模式下运行于 **App 进程独立 `epoll` 线程**，不跨 `WayshimRootHost` Binder。
@@ -70,7 +70,7 @@
 
 ### D. 销毁与恢复链路 (`VERIFIED`)
 
-1. **四类独立 Java 输入/会话生命周期**：
+1. **四类独立 Kotlin 输入/会话生命周期**：
    - **暂态失焦**（`onWindowFocusChanged(false)` / `onPause()` / `onTopResumedActivityChanged(false)`）：取消局部触控/笔手势、释放鼠标按键、释放 `PointerCapture(false)`，**保留 `captureMouseForced`**。
    - **Surface 销毁**（`surfaceDestroyed()` / `onStop()` → `detachNativeSurface()`）：取消局部手势与笔会话，调用 `TX_DETACH_SURFACE` → `nativeDetachSurface()`（`lock -> input_lock` 递增 `surface_epoch` 并触发 `wc_notify_invalidate_target()`），`wc_set_surface_control(NULL, NULL)` 释放 Swapchain/Scanout 资源，**后台 `wc_core` 与 `captureMouseForced` 保持存活**。
    - **Client 断连**（`wc_cb_client_disconnected()` → `CB_ON_CLIENT_DISCONNECTED`）：`DisplaySessionController` 在主线程校验 `nativeHandle == boundNative && boundNative.isSessionAlive()` 后触发 `MainActivity.onClientDisconnected()`，全量清理转发按键、鼠标按键、屏幕触控、HUD 触控、笔会话并清零 `captureMouseForced`。
@@ -85,10 +85,10 @@
 
 | 能力 / 链路 | 状态 | 依据 |
 | :--- | :--- | :--- |
-| Binder 进程隔离、握手、`SessionEntry` 销毁屏障、`hostGeneration` + `boundNative` 校验 | `VERIFIED` | `WayshimHostClient.java`, `WayshimHostProvider.java`, `WayshimRootHost.java`, `DisplaySessionController.java` |
-| `Native.configure` 严格 Socket 校验与固定 SDR 输出 | `VERIFIED` | `DisplaySessionService.java`, `native_consumer.c`, `socket_utils.h` |
+| Binder 进程隔离、握手、`SessionEntry` 销毁屏障、`hostGeneration` + `boundNative` 校验 | `VERIFIED` | `WayshimHostClient.kt`, `WayshimHostProvider.kt`, `WayshimRootHost.kt`, `DisplaySessionController.kt` |
+| `Native.configure` 严格 Socket 校验与固定 SDR 输出 | `VERIFIED` | `DisplaySessionService.kt`, `native_consumer.c`, `socket_utils.h` |
 | `wayland_core` 单 `wl_event_loop`、SPSC `cmd_ring`、`UniqueFd`、Vulkan/SHM/DMA-BUF 导入 | `VERIFIED` | `event_loop.cpp`, `core_state.hpp`, `vk_renderer.cpp`, `vk_dmabuf_ahb.cpp` |
-| Root Native Input Pipeline (`evdev` + `SYN_DROPPED` + `Epoch` + `HUD` 回传) & Path B | `VERIFIED` | `input_pipeline_coord.c`, `input_pipeline/*`, `InputBridgeController.java` |
+| Root Native Input Pipeline (`evdev` + `SYN_DROPPED` + `Epoch` + `HUD` 回传) & Path B | `VERIFIED` | `input_pipeline_coord.c`, `input_pipeline/*`, `InputBridgeController.kt` |
 | `Audio` / `Clipboard` / App 进程内 `Camera2` NDK 桥接 | `VERIFIED` | `native_audio.c`, `clipboard_bridge.c`, `CameraServices.kt`, `camera_*.c` |
 | 非 Adreno GPU（Mali / Exynos）AHB Direct Scanout | `PARTIAL` | `vk_scanout.cpp` 已实现，`AGENTS.md` 标注待跨硬件真机验证 |
 | `camera_service.c` `LocalTransport` 挂载 `wc_watch_fd` 路径 | `PARTIAL` | `camera_service.c` 预留 `g_cam.core`，RootHost 模式下固定使用 App 进程独立 `epoll` 线程 |

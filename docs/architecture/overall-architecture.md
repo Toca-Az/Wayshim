@@ -36,7 +36,7 @@ flowchart TD
 
 | Test Suite | Scope | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| **Java JVM Unit Tests** (`testPlainDebugUnitTest`) | `WayshimRootHostLifecycleTest`, `WayshimHostBridgeTest`, `DisplayViewportTest`, `TouchLedgerTest`, `TabletInputTest`, `HudTouchEventAssemblerTest`, `HudDpadInputTest`, `HudButtonPressTest`, `ImmersiveInputControllerTest`, `AutomaticImmersiveEntryTest` | **Covered (10 classes / 61 tests)** | Verified passing via Gradle offline test runner |
+| **Kotlin JVM Unit Tests** (`testPlainDebugUnitTest`) | `WayshimRootHostLifecycleTest`, `WayshimHostBridgeTest`, `DisplayViewportTest`, `TouchLedgerTest`, `TabletInputTest`, `HudTouchEventAssemblerTest`, `HudDpadInputTest`, `HudButtonPressTest`, `ImmersiveInputControllerTest`, `AutomaticImmersiveEntryTest` | **Covered (10 classes / 61 tests)** | Verified passing via Gradle offline test runner |
 | **Native JNI Host Tests** (`run_native_tests.sh`) | 9 test files / 11 suites (`socket_utils_test.c`, `clipboard_bridge_test.c`, `camera_protocol_test.c`, `consumer_state_lifecycle_test.c`, `input_decoder_test.c`, `input_router_test.c`, `input_pipeline_integration_test.c`, `binder_cb_queue_test.c`, `device_mgr_lifecycle_test.c`) | **Covered (11/11 suites PASS)** | `consumers/wayshim/android_consumer/app/src/test/native/` (ASan + UBSan) |
 | **Wayland Core Lifecycle & Protocol Stress** (`ctest`) | `core_lifecycle_test.cpp`, `core_protocol_stress_test.cpp`, `core_input_reset_test.cpp`, `wc_contract_cpp_check` | **Covered (4/4 tests PASS)** | `wayland_core/src/tests/` |
 | **Binder Cross-Process / JNI Real-Device** | `WayshimRootHost` + `SurfaceControl` + Vulkan/AHB + Camera2 | **Manual / Device-only** | Cannot be automated in plain JVM unit tests; requires `su` + Android device |
@@ -62,7 +62,7 @@ If these cannot be answered clearly, prefer direct implementation.
 Structural governance concludes when:
 - Known critical lifecycle races are fixed (`WayshimRootHost` create/shutdown race fixed & tested).
 - Key unit tests pass (`61/61` JVM unit tests passing, `11/11` native JNI host suites passing, `4/4` `wayland_core` ctest targets passing).
-- Java core module responsibilities and provenance are documented (`docs/architecture/`).
+- Kotlin core module responsibilities and provenance are documented (`docs/architecture/`).
 - Upstream vs self-written boundaries are explicit.
 - Major confirmed duplicate state/forwarding mechanisms are removed (`AppSettingsStore` single entry point, unified `OplusRefreshRateLease` teardown, `TouchLedger.BatchBuffer`, `IModifierProvider` removed).
 - Remaining complexity has clear justification (e.g., Vulkan/DMA-BUF sync, Android vendor driver compatibility, protocol state machines).

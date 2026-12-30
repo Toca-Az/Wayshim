@@ -1,482 +1,491 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="3420" viewBox="0 0 2160 3420">
-<rect width="100%" height="100%" fill="#F8FAFC"/>
-<defs>
-  <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563EB"/>
-  </marker>
-  <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
-  </marker>
-  <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#D97706"/>
-  </marker>
-  <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#DC2626"/>
-  </marker>
-  <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
-  </marker>
-</defs>
-<rect x="32" y="20" width="2096" height="96" rx="10" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
-<text x="56" y="58" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="24" font-weight="bold" fill="#F8FAFC" text-anchor="start">Wayshim (AnlandV5-All-Wayland) 全局架构与数据流总链路图（竖版工程基线）</text>
-<text x="56" y="86" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="normal" fill="#CBD5E1" text-anchor="start">基线提交: 71cdb7b (Phase 3-C ACCEPTED / FROZEN)  |  严格依据仓库真实源码绘制  |  进程/语言边界与四条核心链路全标注</text>
-<rect x="32" y="132" width="2096" height="72" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
-<text x="52" y="158" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13" font-weight="bold" fill="#0F172A" text-anchor="start">图例与连线规范:</text>
-<line x1="195" y1="154" x2="229" y2="154" stroke="#2563EB" stroke-width="3"/>
-<text x="237" y="158" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" font-weight="bold" fill="#2563EB" text-anchor="start">控制流 / 函数调用</text>
-<line x1="380" y1="154" x2="414" y2="154" stroke="#059669" stroke-width="3"/>
-<text x="422" y="158" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" font-weight="bold" fill="#059669" text-anchor="start">数据流 / Buffer &amp; FD 传递</text>
-<line x1="605" y1="154" x2="639" y2="154" stroke="#D97706" stroke-width="3"/>
-<text x="647" y="158" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" font-weight="bold" fill="#D97706" text-anchor="start">事件流 / 输入与异步回调</text>
-<line x1="830" y1="154" x2="864" y2="154" stroke="#DC2626" stroke-width="3"/>
-<text x="872" y="158" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" font-weight="bold" fill="#DC2626" text-anchor="start">销毁 / 错误传播 / Host 恢复</text>
-<line x1="1085" y1="154" x2="1119" y2="154" stroke="#64748B" stroke-width="3"/>
-<text x="1127" y="158" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" font-weight="bold" fill="#64748B" text-anchor="start">资源所有权 / 生命周期约束</text>
-<rect x="1345" y="142" width="84" height="21" rx="4" fill="#059669" stroke="none" stroke-width="1.5"/>
-<text x="1387" y="156" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<rect x="1440" y="142" width="78" height="21" rx="4" fill="#D97706" stroke="none" stroke-width="1.5"/>
-<text x="1479" y="156" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">PARTIAL</text>
-<rect x="1529" y="142" width="96" height="21" rx="4" fill="#64748B" stroke="none" stroke-width="1.5"/>
-<text x="1577" y="156" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">UNVERIFIED</text>
-<text x="1640" y="156" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">跨进程: 虚线框  |  语言: Kotlin / JNI / C11 / C++20</text>
-<text x="52" y="187" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="12.5" font-weight="bold" fill="#334155" text-anchor="start">四条主链路徽标:   [A] 启动链路 (蓝)     [B] 图形输出链路 (绿)     [C] 输入处理链路 (橙)     [D] 销毁与恢复链路 (红)</text>
-<rect x="32" y="224" width="1986" height="786" rx="12" fill="#EFF6FF" fill-opacity="0.45" stroke="#3B82F6" stroke-width="2.2" stroke-dasharray="10,5"/>
-<text x="54" y="250" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="15.5" font-weight="bold" fill="#1D4ED8" text-anchor="start">进程边界 1：Android App 进程 (com.wayshim.wayland, 非特权 u0_a*) — Kotlin 层</text>
-<rect x="52" y="266" width="1946" height="268" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5"/>
-<text x="70" y="290" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#1E40AF" text-anchor="start">Layer 1：Android Application / UI</text>
-<rect x="70" y="306" width="415" height="212" rx="8" fill="#F8FAFC" stroke="#3B82F6" stroke-width="1.6"/>
-<path d="M78,306 h399 a8,8 0 0 1 8,8 v24 h-415 v-24 a8,8 0 0 1 8,-8 z" fill="#3B82F6" fill-opacity="0.15"/>
-<text x="82" y="327" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">MainActivity / SecondaryActivity</text>
-<rect x="403.4" y="312" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="439.2" y="325" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="354" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">MainActivity.kt, SecondaryActivity.kt</text>
-<text x="82" y="371.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• SurfaceHolder.Callback (surfaceChanged/Destroyed)</text>
-<text x="82" y="389.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Native.ActivityCallbacks (onClientDisconnected,</text>
-<text x="82" y="406.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  onPointerConstraintChanged, onDisplayError)</text>
-<text x="82" y="424.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 4类独立清理: 暂态失焦/Surface销毁/断连/终止</text>
-<text x="82" y="441.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• sWindowsBySocket 任务栈去重 (非会话状态源)</text>
-<text x="82" y="459.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• MainActivityOverlayHelper + DisplayViewport.kt</text>
-<text x="82" y="476.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  (SurfaceView 缩放/黑边/坐标换算唯一权威)</text>
-<rect x="507" y="306" width="360" height="212" rx="8" fill="#F8FAFC" stroke="#3B82F6" stroke-width="1.6"/>
-<path d="M515,306 h344 a8,8 0 0 1 8,8 v24 h-360 v-24 a8,8 0 0 1 8,-8 z" fill="#3B82F6" fill-opacity="0.15"/>
-<text x="519" y="327" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">HUD 浮层与虚拟键盘 (纯UI业务)</text>
-<rect x="785.4" y="312" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="821.1999999999999" y="325" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="519" y="354" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">HudOverlayView.kt, HudEditorActivity.kt</text>
-<text x="519" y="371.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">HudActionDispatcher.kt, HudLayoutProfile.kt</text>
-<text x="519" y="389.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 自由按钮/D-Pad/触控板/组合键 -&gt; HudHost</text>
-<text x="519" y="406.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">VirtualKeyboardView.kt (+LayoutHelper/Renderer)</text>
-<text x="519" y="424.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 竖屏悬浮 / 横屏分体弧形键盘</text>
-<text x="519" y="441.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">Touchpad.kt (屏幕虚拟触控板 / 捕获触控板)</text>
-<text x="519" y="459.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 双指滚动/点击/长按拖拽状态机 -&gt; Output</text>
-<rect x="889" y="306" width="360" height="212" rx="8" fill="#F8FAFC" stroke="#3B82F6" stroke-width="1.6"/>
-<path d="M897,306 h344 a8,8 0 0 1 8,8 v24 h-360 v-24 a8,8 0 0 1 8,-8 z" fill="#3B82F6" fill-opacity="0.15"/>
-<text x="901" y="327" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">Settings 与配置真源</text>
-<rect x="1167.4" y="312" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1203.2" y="325" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="901" y="354" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">AppSettingsStore.kt (wayshim_settings 真源)</text>
-<text x="901" y="371.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 分辨率/DPI/自动拉伸/高刷锁/音频/快捷键</text>
-<text x="901" y="389.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 保留 KEY_HDR_ENABLED 键; 固定下发 SDR</text>
-<text x="901" y="406.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">SettingsActivity.kt + Settings*Pages.kt</text>
-<text x="901" y="424.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">EditorialUi.kt, LocaleHelper.kt</text>
-<text x="901" y="441.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">ContainerSessionStore.kt</text>
-<text x="901" y="459.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• &lt;cacheDir&gt;/containers/&lt;id&gt;/wayland-0 发现</text>
-<rect x="1271" y="306" width="707" height="212" rx="8" fill="#F8FAFC" stroke="#0D9488" stroke-width="1.6"/>
-<path d="M1279,306 h691 a8,8 0 0 1 8,8 v24 h-707 v-24 a8,8 0 0 1 8,-8 z" fill="#0D9488" fill-opacity="0.15"/>
-<text x="1283" y="327" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">App 进程内系统服务与媒体适配 (Android Framework 边界)</text>
-<rect x="1896.4" y="312" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="325" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1283" y="354" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">MainActivityMediaHelper.kt: AudioManager 焦点, RECORD_AUDIO / CAMERA 权限申请</text>
-<text x="1283" y="371.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">OplusRefreshRateLease.kt: 引用计数绑定厂商 oplus_vrr_service Binder 租约</text>
-<text x="1283" y="389.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">Clipboard.kt: ClipboardManager &lt;-&gt; Native.ClipboardCallbacks (推/拉去重)</text>
-<text x="1283" y="406.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">CameraServices.kt: 加载 libwayshim_consumer.so (App 进程内直接驱动 Camera2 NDK)</text>
-<text x="1283" y="424.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  -&gt; nativeSetCameraSocketPath / nativeInitCameraService / nativeDestroyCameraService</text>
-<text x="1283" y="441.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  [说明] RootHost 模式下相机运行在 App 进程独立 epoll 线程，不跨 WayshimRootHost Binder</text>
-<text x="1283" y="459.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">SuCommand.kt: 仅用于 MainActivityOverlayHelper 后台白名单探测</text>
-<rect x="52" y="586" width="1946" height="404" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5"/>
-<text x="70" y="610" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#1E40AF" text-anchor="start">Layer 2：Kotlin Host / Controller / Binder Client</text>
-<rect x="70" y="626" width="445" height="180" rx="8" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.6"/>
-<path d="M78,626 h429 a8,8 0 0 1 8,8 v24 h-445 v-24 a8,8 0 0 1 8,-8 z" fill="#2563EB" fill-opacity="0.15"/>
-<text x="82" y="647" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">DisplaySessionController (Activity 会话协调)</text>
-<rect x="433.4" y="632" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="469.2" y="645" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="674" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">DisplaySessionController.kt</text>
-<text x="82" y="691.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• bind()/unbind() 绑定 DisplaySessionService</text>
-<text x="82" y="709.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• scheduleReconnect() 防抖 350ms / 冷却 1200ms</text>
-<text x="82" y="726.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• startNative(): 构造绑定 boundNative 引用的</text>
-<text x="82" y="744.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  ActivityCallbacks 代理 (防旧 Host 晚到回调)</text>
-<text x="82" y="761.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• detachNativeSurface() / stopDisplaySession()</text>
-<rect x="537" y="626" width="465" height="180" rx="8" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.6"/>
-<path d="M545,626 h449 a8,8 0 0 1 8,8 v24 h-465 v-24 a8,8 0 0 1 8,-8 z" fill="#2563EB" fill-opacity="0.15"/>
-<text x="549" y="647" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">DisplaySessionService (ForegroundService)</text>
-<rect x="920.4" y="632" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="956.1999999999999" y="645" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="549" y="674" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">DisplaySessionService.kt</text>
-<text x="549" y="691.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• sessions Map&lt;String, SessionEntry&gt; (跨 Activity 保活)</text>
-<text x="549" y="709.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• FileObserver 监听容器目录热发现</text>
-<text x="549" y="726.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• applySessionConfig(): 固定 hdrEnabled=false (SDR)</text>
-<text x="549" y="744.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• recoverFromHostDeath() + HostRecoveryPolicy.kt</text>
-<text x="549" y="761.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  (60s 窗口退避 1s-&gt;16s; &gt;=3 次停止自动恢复)</text>
-<rect x="1024" y="626" width="455" height="180" rx="8" fill="#F8FAFC" stroke="#2563EB" stroke-width="1.6"/>
-<path d="M1032,626 h439 a8,8 0 0 1 8,8 v24 h-455 v-24 a8,8 0 0 1 8,-8 z" fill="#2563EB" fill-opacity="0.15"/>
-<text x="1036" y="647" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">WayshimHostClient / Provider / Native 代理</text>
-<rect x="1397.4" y="632" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1433.2" y="645" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1036" y="674" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">WayshimHostClient.kt + WayshimHostProvider.kt</text>
-<text x="1036" y="691.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• su + app_process 拉起 WayshimRootHost</text>
-<text x="1036" y="709.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• ContentProvider 握手 (callingUid == 0 校验)</text>
-<text x="1036" y="726.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• hostGeneration 单调递增 + callbackMap 防 ABA</text>
-<text x="1036" y="744.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">Native.kt (App 侧 Binder 代理 + isSessionAlive())</text>
-<text x="1036" y="761.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">WayshimHostBridge.kt (35 TX_* / 11 CB_* / 64 分片)</text>
-<rect x="1501" y="626" width="477" height="180" rx="8" fill="#F8FAFC" stroke="#D97706" stroke-width="1.6"/>
-<path d="M1509,626 h461 a8,8 0 0 1 8,8 v24 h-477 v-24 a8,8 0 0 1 8,-8 z" fill="#D97706" fill-opacity="0.15"/>
-<text x="1513" y="647" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">Path B (Framework) 与 Path A (协调) 输入控制器</text>
-<rect x="1896.4" y="632" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="645" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1513" y="674" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">InputBridgeController.kt + TouchLedger.kt (BatchBuffer)</text>
-<text x="1513" y="691.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">CapturedPointerController.kt (captureMouseForced)</text>
-<text x="1513" y="709.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">KeyInputDispatcher.kt + KeyCodeMapper/KeyResolver</text>
-<text x="1513" y="726.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">TabletBridge.kt + TabletInput.kt (手写笔帧)</text>
-<text x="1513" y="744.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">ImmersiveInputController.kt + AutomaticImmersiveEntry</text>
-<text x="1513" y="761.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">HudTouchEventAssembler.kt (重组 CB_HUD_TOUCH -&gt; MotionEvent)</text>
-<rect x="70" y="824" width="1908" height="148" rx="8" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.6"/>
-<path d="M78,824 h1892 a8,8 0 0 1 8,8 v24 h-1908 v-24 a8,8 0 0 1 8,-8 z" fill="#0D9488" fill-opacity="0.15"/>
-<text x="82" y="845" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">App 进程内 Camera2 NDK 直通链路 (独立于 WayshimRootHost，仅依赖 App 权限与 libwayshim_consumer.so)</text>
-<rect x="1896.4" y="830" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="843" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="872" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">MainActivity.onResume() -&gt; MainActivityMediaHelper.applyCameraState() -&gt; CameraServices.syncEnabled() -&gt; JNI nativeInitCameraService()</text>
-<text x="82" y="889.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">-&gt; camera_service.c / camera_capture.c / camera_transport.c: Camera2 NDK (AImageReader NV21) -&gt; ashmem 双缓冲 -&gt; epoll 线程 -&gt; wayshim-camera.sock</text>
-<text x="82" y="907.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">注: camera_service.c 中预留了 LocalTransport 挂载至 wc_watch_fd 的路径 (g_cam.core)，但 RootHost 模式下固定使用 App 进程独立 epoll 线程。</text>
-<rect x="32" y="1046" width="1986" height="76" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="2.0" stroke-dasharray="6,4"/>
-<text x="1025" y="1076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="15" font-weight="bold" fill="#92400E" text-anchor="middle">跨进程 Binder IPC 边界：IWayshimHost (35 TX_*)  &lt;====&gt;  IWayshimClient (10 CB_*)</text>
-<text x="1025" y="1102" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#78350F" text-anchor="middle">TX_CREATE/CONFIGURE/START/STOP/DETACH_SURFACE, TX_SEND_TOUCH_BATCH(64), TX_PIPELINE_START/STOP  |  CB_ON_CLIENT_DISCONNECTED, CB_POINTER_CONSTRAINT, CB_HUD_TOUCH, CB_LOCAL_SHORTCUT</text>
-<rect x="32" y="1146" width="1986" height="1894" rx="12" fill="#F8FAFC" stroke="#475569" stroke-width="2.4" stroke-dasharray="10,5"/>
-<text x="54" y="1174" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="15.5" font-weight="bold" fill="#0F172A" text-anchor="start">进程边界 2：WayshimRootHost 特权进程 (su + app_process, uid=0) — Kotlin Host -&gt; JNI -&gt; C11 Native -&gt; C++20 Wayland Core</text>
-<rect x="52" y="1190" width="1946" height="166" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
-<text x="70" y="1214" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#334155" text-anchor="start">Layer 2 (Root 侧)：WayshimRootHost &amp; GamepadInputLease (Kotlin)</text>
-<rect x="70" y="1228" width="1245" height="114" rx="8" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
-<path d="M78,1228 h1229 a8,8 0 0 1 8,8 v24 h-1245 v-24 a8,8 0 0 1 8,-8 z" fill="#475569" fill-opacity="0.15"/>
-<text x="82" y="1249" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">WayshimRootHost (Binder 服务端与会话生命周期屏障)</text>
-<rect x="1233.4" y="1234" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1269.2" y="1247" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="1276" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">WayshimRootHost.kt: HostBinder.onTransact() 校验 callingUid == expectedClientUid || 0</text>
-<text x="82" y="1293.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• SessionEntry: nativeHandle + inFlight 引用计数 + closing 屏障 (destroySessionEntry wait 排空后销毁，保证至多销毁一次)</text>
-<text x="82" y="1311.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• RemoteActivityTarget / RemoteClipboardTarget / InputPipelineCallbackTarget (经 ClientBinder 回传 App 进程)</text>
-<text x="82" y="1328.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• client.linkToDeath() -&gt; handleClientDeath() -&gt; shutdownAll() -&gt; nativePipelineStop() + 销毁全部 SessionEntry</text>
-<rect x="1337" y="1228" width="641" height="114" rx="8" fill="#F8FAFC" stroke="#475569" stroke-width="1.6"/>
-<path d="M1345,1228 h625 a8,8 0 0 1 8,8 v24 h-641 v-24 a8,8 0 0 1 8,-8 z" fill="#475569" fill-opacity="0.15"/>
-<text x="1349" y="1249" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">GamepadInputLease (独立子进程)</text>
-<rect x="1896.4" y="1234" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="1247" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1349" y="1276" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">GamepadInputLease.kt (--device-id &lt;devId&gt; &lt;name&gt; &lt;vid&gt; &lt;pid&gt;)</text>
-<text x="1349" y="1293.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 通过 IInputManager.disableInputDevice() 屏蔽 Android InputReader</text>
-<text x="1349" y="1311.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• WayshimRootHost 控制管道保活 (阻塞 Os.poll 零轮询)，退出写 'R' 恢复</text>
-<rect x="52" y="1406" width="1946" height="232" rx="8" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.5"/>
-<text x="70" y="1430" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#3730A3" text-anchor="start">Layer 3：JNI / Native Bridge (libwayshim_consumer.so — C11, -fvisibility=hidden, 30 导出符号)</text>
-<rect x="70" y="1446" width="650" height="176" rx="8" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6"/>
-<path d="M78,1446 h634 a8,8 0 0 1 8,8 v24 h-650 v-24 a8,8 0 0 1 8,-8 z" fill="#6366F1" fill-opacity="0.15"/>
-<text x="82" y="1467" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">native_consumer.c / native_consumer_internal.h</text>
-<rect x="638.4" y="1452" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="674.1999999999999" y="1465" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="1494" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• nativeCreate(): 分配 consumer_state (refcnt=1, cfg_socket_path='')</text>
-<text x="82" y="1511.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• nativeConfigure(): 严格校验 socketPath (绝对路径, &lt; sun_path, 无 '..') + hdrEnabled=false</text>
-<text x="82" y="1529.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• nativeStart(): wc_resolve_socket_path() 失败立即报错中止; ANativeWindow_fromSurface,</text>
-<text x="82" y="1546.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  ASurfaceControl_fromJava -&gt; wc_create() + wc_start(); 推导 aux sockets 失败中止</text>
-<text x="82" y="1564.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• nativeDetachSurface() / nativeStop() / nativeDestroy(): 锁序 lock -&gt; input_lock</text>
-<text x="82" y="1581.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  递增 surface_epoch 并回调 wc_notify_invalidate_target()</text>
-<rect x="742" y="1446" width="590" height="176" rx="8" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6"/>
-<path d="M750,1446 h574 a8,8 0 0 1 8,8 v24 h-590 v-24 a8,8 0 0 1 8,-8 z" fill="#6366F1" fill-opacity="0.15"/>
-<text x="754" y="1467" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">native_input_jni.c</text>
-<rect x="1250.4" y="1452" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1286.2" y="1465" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="754" y="1494" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Path B JNI: nativeSendTouch / Key / MouseMotion / MouseButton /</text>
-<text x="754" y="1511.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  MouseScroll / TabletSample -&gt; wc_post_input_locked(s, &amp;wc_ev)</text>
-<text x="754" y="1529.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Path A JNI: nativePipelineStart/Stop -&gt; ip_coord_start/stop()</text>
-<text x="754" y="1546.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  nativePipelineSetTarget -&gt; ip_coord_set_target(s, session_id)</text>
-<text x="754" y="1564.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  nativePipelineUpdateViewport / nativePipelineUpdatePrefs</text>
-<text x="754" y="1581.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 剪贴板与音频控制: nativeSendClipboard / TextInput / SetMicEnabled</text>
-<rect x="1354" y="1446" width="624" height="176" rx="8" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6"/>
-<path d="M1362,1446 h608 a8,8 0 0 1 8,8 v24 h-624 v-24 a8,8 0 0 1 8,-8 z" fill="#6366F1" fill-opacity="0.15"/>
-<text x="1366" y="1467" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">native_callbacks.c &amp; native_topapp.c</text>
-<rect x="1896.4" y="1452" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="1465" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1366" y="1494" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_cb_client_connected -&gt; wc_topapp_request_pid + clip_listening + state_obj</text>
-<text x="1366" y="1511.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_cb_client_disconnected -&gt; onClientDisconnected() + clip_listening(false)</text>
-<text x="1366" y="1529.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_cb_pointer_constraint -&gt; onPointerConstraintChanged(active)</text>
-<text x="1366" y="1546.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_cb_clipboard_text -&gt; nativeSetClipboardUtf8(byte[])</text>
-<text x="1366" y="1564.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_cb_fatal_error -&gt; call_display_error(2)</text>
-<text x="1366" y="1581.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• native_topapp.c + settopapp.c: 前台 cgroup/调度辅助 (白名单 [A-Za-z0-9._:-])</text>
-<rect x="52" y="1688" width="1946" height="358" rx="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5"/>
-<text x="70" y="1712" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#B45309" text-anchor="start">Layer 4：Native Consumer / Input Pipeline &amp; Aux Bridges (C11, 零轮询)</text>
-<rect x="70" y="1728" width="435" height="148" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
-<path d="M78,1728 h419 a8,8 0 0 1 8,8 v24 h-435 v-24 a8,8 0 0 1 8,-8 z" fill="#D97706" fill-opacity="0.15"/>
-<text x="82" y="1749" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">input_pipeline_coord.c (协调器)</text>
-<rect x="423.4" y="1734" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="459.2" y="1747" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="1776" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• ip_coord_start(): 注册 input_target_hooks</text>
-<text x="82" y="1793.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• coord_hook_surface_ready / invalidate_target</text>
-<text x="82" y="1811.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• inotify + hotplug_wake_pipe 监听 /dev/input</text>
-<text x="82" y="1828.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 同步 ip_viewport + HUD rects + shortcuts</text>
-<rect x="527" y="1728" width="455" height="148" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
-<path d="M535,1728 h439 a8,8 0 0 1 8,8 v24 h-455 v-24 a8,8 0 0 1 8,-8 z" fill="#D97706" fill-opacity="0.15"/>
-<text x="539" y="1749" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">evdev_device_mgr.c &amp; evdev_decoder.c</text>
-<rect x="900.4" y="1734" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="936.1999999999999" y="1747" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="539" y="1776" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• epoll 零轮询监听最多 32 个 evdev 节点</text>
-<text x="539" y="1793.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• EVIOCGRAB 独占抓取, 断连/拔出安全 join</text>
-<text x="539" y="1811.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• EvdevDecoder: Protocol A/B 16 槽位触控</text>
-<text x="539" y="1828.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• SYN_DROPPED 全量按键与 MT 槽位状态恢复 + EMA</text>
-<rect x="1004" y="1728" width="475" height="148" rx="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/>
-<path d="M1012,1728 h459 a8,8 0 0 1 8,8 v24 h-475 v-24 a8,8 0 0 1 8,-8 z" fill="#D97706" fill-opacity="0.15"/>
-<text x="1016" y="1749" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">input_router.c &amp; wayland_input_adapter.c</text>
-<rect x="1397.4" y="1734" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1433.2" y="1747" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1016" y="1776" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 状态机: IP_TARGET_NONE / READY / DRAINING</text>
-<text x="1016" y="1793.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• HUD 区域命中分流 (IP_OWN_CORE vs IP_OWN_APP)</text>
-<text x="1016" y="1811.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 识别单键本地快捷键 (on_local_shortcut)</text>
-<text x="1016" y="1828.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• consumer_state_post_input_if_epoch() 校验 epoch</text>
-<rect x="1501" y="1728" width="477" height="148" rx="8" fill="#F8FAFC" stroke="#059669" stroke-width="1.6"/>
-<path d="M1509,1728 h461 a8,8 0 0 1 8,8 v24 h-477 v-24 a8,8 0 0 1 8,-8 z" fill="#059669" fill-opacity="0.15"/>
-<text x="1513" y="1749" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">binder_cb_queue.c (回调队列)</text>
-<rect x="1896.4" y="1734" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="1747" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1513" y="1776" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 有界并发队列 + binder_cb_thread 独立消费</text>
-<text x="1513" y="1793.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• MOVE 合并与 cancel_all 代际屏障</text>
-<text x="1513" y="1811.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 经 InputPipelineCallbackTarget 发 CB_HUD_TOUCH</text>
-<text x="1513" y="1828.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  &amp; CB_LOCAL_SHORTCUT</text>
-<rect x="70" y="1894" width="940" height="136" rx="8" fill="#F8FAFC" stroke="#0D9488" stroke-width="1.6"/>
-<path d="M78,1894 h924 a8,8 0 0 1 8,8 v24 h-940 v-24 a8,8 0 0 1 8,-8 z" fill="#0D9488" fill-opacity="0.15"/>
-<text x="82" y="1915" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">native_audio.c (AAudio 双向音频桥)</text>
-<rect x="928.4" y="1900" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="964.1999999999999" y="1913" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="1942" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 独立 AF_UNIX SOCK_SEQPACKET 监听 (&lt;dir&gt;/wayshim-audio.sock)，不挂载到 wl_event_loop</text>
-<text x="82" y="1959.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 独立 socket 线程 + AAudio 播放/采集回调 + 环形缓冲 + 静音保活 (keepalive)</text>
-<rect x="1032" y="1894" width="946" height="136" rx="8" fill="#F8FAFC" stroke="#0D9488" stroke-width="1.6"/>
-<path d="M1040,1894 h930 a8,8 0 0 1 8,8 v24 h-946 v-24 a8,8 0 0 1 8,-8 z" fill="#0D9488" fill-opacity="0.15"/>
-<text x="1044" y="1915" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">clipboard_bridge.c (Unix Socket 剪贴板桥)</text>
-<rect x="1896.4" y="1900" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="1913" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1044" y="1942" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• AF_UNIX 监听 (&lt;dir&gt;/wayshim-clipboard.sock)，通过 wc_watch_fd() 挂载到 wayland_core 单 wl_event_loop</text>
-<text x="1044" y="1959.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 停机严格按 listen_watch -&gt; client_watch -&gt; wake_watch 顺序 wc_unwatch_fd()，4 MiB 上限帧协议</text>
-<rect x="52" y="2100" width="1946" height="412" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
-<text x="70" y="2124" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#047857" text-anchor="start">Layer 5：Wayland Core (libwayland_core.so — 纯 C11 ABI + C++20 -fno-exceptions -fno-rtti，绝对零轮询)</text>
-<rect x="70" y="2140" width="445" height="178" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.6"/>
-<path d="M78,2140 h429 a8,8 0 0 1 8,8 v24 h-445 v-24 a8,8 0 0 1 8,-8 z" fill="#10B981" fill-opacity="0.15"/>
-<text x="82" y="2161" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">include/wayland_core.h (冻结 C11 ABI)</text>
-<rect x="433.4" y="2146" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="469.2" y="2159" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="2188" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_create / wc_destroy / wc_start / wc_stop</text>
-<text x="82" y="2205.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_set_native_window / wc_set_surface_control</text>
-<text x="82" y="2223.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_resize_output / set_viewport / set_scale</text>
-<text x="82" y="2240.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_post_input / wc_post_clipboard_utf8 / text</text>
-<text x="82" y="2258.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_watch_fd / wc_update_watch_fd / wc_unwatch_fd</text>
-<text x="82" y="2275.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_callbacks_t (7 个纯 C 回调)</text>
-<rect x="537" y="2140" width="550" height="178" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.6"/>
-<path d="M545,2140 h534 a8,8 0 0 1 8,8 v24 h-550 v-24 a8,8 0 0 1 8,-8 z" fill="#10B981" fill-opacity="0.15"/>
-<text x="549" y="2161" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">core/event_loop.cpp &amp; core_state.hpp</text>
-<rect x="1005.4" y="2146" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1041.2" y="2159" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="549" y="2188" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• CoreLifecycleState: kCreated/kRunning/kStopping/kDestroyed</text>
-<text x="549" y="2205.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 单一事件循环: wl_event_loop_dispatch(loop, -1)</text>
-<text x="549" y="2223.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 跨线程命令: Wait-free SPSC cmd_ring + WakeupEventFd</text>
-<text x="549" y="2240.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wc_destroy(): 防自线程调用, wc_stop() join 后清理</text>
-<text x="549" y="2258.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  cmd_ring, alloc_sessions, fd_watches, wl_display</text>
-<text x="549" y="2275.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• util/raii_ipc.hpp: wc::UniqueFd (CLOEXEC/NONBLOCK)</text>
-<rect x="1109" y="2140" width="869" height="178" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.6"/>
-<path d="M1117,2140 h853 a8,8 0 0 1 8,8 v24 h-869 v-24 a8,8 0 0 1 8,-8 z" fill="#10B981" fill-opacity="0.15"/>
-<text x="1121" y="2161" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">Wayland 协议实现 (wayland/*)</text>
-<rect x="1896.4" y="2146" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="2159" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1121" y="2188" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• xdg_shell.cpp: xdg_wm_base / xdg_surface / xdg_toplevel (仅主 surface_res 绑定，校验归属)</text>
-<text x="1121" y="2205.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• dmabuf.cpp: zwp_linux_dmabuf_v1 v4 (format_table + main_device)  |  explicit_sync.cpp: sync_file FD watch</text>
-<text x="1121" y="2223.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• seat.cpp: wl_keyboard / wl_pointer / wl_touch + pointer-constraints-v1 + relative-pointer-v1</text>
-<text x="1121" y="2240.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• tablet.cpp (tablet-v2) | data_device.cpp (wl_data_device) | text_input.cpp (zwp_text_input_v3)</text>
-<text x="1121" y="2258.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• viewport.cpp (wp_viewporter) | event_loop.cpp: wl_compositor, wl_shm, wl_output, wl_subcompositor, fractional-scale</text>
-<rect x="70" y="2336" width="1908" height="160" rx="8" fill="#F8FAFC" stroke="#64748B" stroke-width="1.6"/>
-<path d="M78,2336 h1892 a8,8 0 0 1 8,8 v24 h-1908 v-24 a8,8 0 0 1 8,-8 z" fill="#64748B" fill-opacity="0.15"/>
-<text x="82" y="2357" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">Wayland Core 内部资源与同步模型 (所有权与线程边界)</text>
-<rect x="1896.4" y="2342" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="2355" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="2384" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 事件循环线程 (Loop Thread): 唯一允许执行 wl_display_flush_clients()、wl_resource_post_event()、retire_scanout_layer() 与 GPU sync_file 就绪回调的线程。</text>
-<text x="82" y="2401.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 外部线程 (Binder / Input / Audio): 仅通过无锁 SPSC cmd_ring + eventfd 唤醒，或线程安全输入/剪贴板队列投递，绝不阻塞等待 GPU fence (禁止 sync_wait / sleep)。</text>
-<text x="82" y="2419.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 外部 FD Watch 契约: clipboard_bridge 等外部模块必须在 wc_destroy(core) 之前完成全部 wc_unwatch_fd()。</text>
-<rect x="52" y="2566" width="1946" height="444" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="1.5"/>
-<text x="70" y="2590" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="14.5" font-weight="bold" fill="#065F46" text-anchor="start">Layer 6：Graphics / Rendering &amp; Android Display Output (Vulkan + AHB + ASurfaceControl，无 EGL)</text>
-<rect x="70" y="2606" width="600" height="190" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.6"/>
-<path d="M78,2606 h584 a8,8 0 0 1 8,8 v24 h-600 v-24 a8,8 0 0 1 8,-8 z" fill="#059669" fill-opacity="0.15"/>
-<text x="82" y="2627" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">vk_renderer.cpp &amp; vk_renderer_internal.hpp</text>
-<rect x="588.4" y="2612" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="624.1999999999999" y="2625" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="2654" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Vulkan 实例/物理设备/逻辑设备/Swapchain 管理</text>
-<text x="82" y="2671.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 锁序固定: vk_exec_mtx -&gt; pool_mtx</text>
-<text x="82" y="2689.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• render_shm_frame(): 先 vkAcquireNextImageKHR 再上传 staging_buf</text>
-<text x="82" y="2706.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 提交失败走 recover_unsignaled_fence() 重建 img_avail_sems</text>
-<text x="82" y="2724.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 帧调度: Choreographer/refresh_mhz 驱动帧呈现与释放回调</text>
-<text x="82" y="2741.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• [限制] 不使用 EGL (WC_ERR_EGL 仅作错误枚举名)</text>
-<rect x="692" y="2606" width="610" height="190" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.6"/>
-<path d="M700,2606 h594 a8,8 0 0 1 8,8 v24 h-610 v-24 a8,8 0 0 1 8,-8 z" fill="#059669" fill-opacity="0.15"/>
-<text x="704" y="2627" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">vk_dmabuf_ahb.cpp (Buffer Import)</text>
-<rect x="1220.4" y="2612" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1256.2" y="2625" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="704" y="2654" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Tier 2A / 2B / 3 DMA-BUF FD 导入校验:</text>
-<text x="704" y="2671.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  - modifier 校验</text>
-<text x="704" y="2689.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  - vkGetMemoryFdPropertiesKHR 与 memoryTypeBits 交集</text>
-<text x="704" y="2706.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  - Tier 2B 使用 VK_IMAGE_LAYOUT_PREINITIALIZED + rowPitch 校验</text>
-<text x="704" y="2724.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• AHardwareBuffer (AHB) 分配与导入导出封装</text>
-<text x="704" y="2741.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 接收来自 explicit_sync.cpp 的 acquire sync_file FD</text>
-<rect x="1324" y="2606" width="654" height="190" rx="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.6"/>
-<path d="M1332,2606 h638 a8,8 0 0 1 8,8 v24 h-654 v-24 a8,8 0 0 1 8,-8 z" fill="#059669" fill-opacity="0.15"/>
-<text x="1336" y="2627" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">vk_scanout.cpp (Direct Scanout)</text>
-<rect x="1903.6" y="2612" width="64.4" height="19" rx="4" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1935.8" y="2625" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">PARTIAL</text>
-<text x="1336" y="2654" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• ASurfaceTransaction HWC 零拷贝直通提交流水线</text>
-<text x="1336" y="2671.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 优先将满足条件的 DMA-BUF/AHB 直接交由 SurfaceControl 合成</text>
-<text x="1336" y="2689.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 不满足直通条件时无缝回退 Vulkan Swapchain 合成路径</text>
-<text x="1336" y="2706.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• retire_scanout_layer() 严格在 Wayland 事件循环线程执行</text>
-<text x="1336" y="2724.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• [限制] 天玑 Mali/Exynos 设备 AHB Scanout 仍标注待跨硬件验证</text>
-<rect x="70" y="2826" width="1908" height="166" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.6"/>
-<path d="M78,2826 h1892 a8,8 0 0 1 8,8 v24 h-1908 v-24 a8,8 0 0 1 8,-8 z" fill="#16A34A" fill-opacity="0.15"/>
-<text x="82" y="2847" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">Android Display Output (SurfaceFlinger 合成输出)</text>
-<rect x="1896.4" y="2832" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="2845" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="2874" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• ANativeWindow (from Surface) &lt;-- Vulkan VkSurfaceKHR / VkSwapchainKHR 合成输出 (Fallback &amp; SHM 帧)</text>
-<text x="82" y="2891.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• ASurfaceControl (from SurfaceView.getSurfaceControl()) &lt;-- ASurfaceTransaction 零拷贝直通层 (Direct Scanout)</text>
-<text x="82" y="2909.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Surface 销毁时: nativeDetachSurface() -&gt; wc_set_surface_control(NULL, NULL) 同步撤回窗口并释放 Swapchain/Scanout 资源，保留 wc_core 后台会话。</text>
-<rect x="32" y="3096" width="1986" height="304" rx="12" fill="#F1F5F9" stroke="#334155" stroke-width="2.2" stroke-dasharray="10,5"/>
-<text x="54" y="3122" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="15.5" font-weight="bold" fill="#1E293B" text-anchor="start">进程边界 3：Linux 容器侧 (Debian / Ubuntu 等) — AF_UNIX + SCM_RIGHTS / /dev/input</text>
-<rect x="70" y="3140" width="595" height="244" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.6"/>
-<path d="M78,3140 h579 a8,8 0 0 1 8,8 v24 h-595 v-24 a8,8 0 0 1 8,-8 z" fill="#475569" fill-opacity="0.15"/>
-<text x="82" y="3161" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">Wayland 客户端与代理 (图形输出源)</text>
-<rect x="583.4" y="3146" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="619.1999999999999" y="3159" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="82" y="3188" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">wayshim-wayland-proxy / Niri / Xwayland / 应用</text>
-<text x="82" y="3205.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 连接 &lt;cacheDir&gt;/containers/&lt;id&gt;/wayland-0</text>
-<text x="82" y="3223.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 提交 wl_shm / linux-dmabuf FD + sync_file FD (SCM_RIGHTS)</text>
-<text x="82" y="3240.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 接收 xdg_toplevel configure, wl_surface.frame,</text>
-<text x="82" y="3258.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  release fence &amp; wl_seat 输入事件</text>
-<rect x="687" y="3140" width="615" height="244" rx="8" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.6"/>
-<path d="M695,3140 h599 a8,8 0 0 1 8,8 v24 h-615 v-24 a8,8 0 0 1 8,-8 z" fill="#0D9488" fill-opacity="0.15"/>
-<text x="699" y="3161" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">系统服务桥接客户端 (Audio / Clipboard / Camera)</text>
-<rect x="1220.4" y="3146" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1256.2" y="3159" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="699" y="3188" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• PipeWire -&gt; wayshim-audio.sock (PCM 数据报)</text>
-<text x="699" y="3205.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• wayshim-clipboard-bridge -&gt; wayshim-clipboard.sock</text>
-<text x="699" y="3223.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• Camera Client -&gt; wayshim-camera.sock (App 进程 epoll)</text>
-<text x="699" y="3240.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  控制通道 + ashmem SHM FD (SCM_RIGHTS) 零拷贝帧</text>
-<rect x="1324" y="3140" width="654" height="244" rx="8" fill="#FFFFFF" stroke="#D97706" stroke-width="1.6"/>
-<path d="M1332,3140 h638 a8,8 0 0 1 8,8 v24 h-654 v-24 a8,8 0 0 1 8,-8 z" fill="#D97706" fill-opacity="0.15"/>
-<text x="1336" y="3161" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="13.5" font-weight="bold" fill="#0F172A" text-anchor="start">容器输入设备节点 (/dev/input/*)</text>
-<rect x="1896.4" y="3146" width="71.6" height="19" rx="4" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1932.2" y="3159" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">VERIFIED</text>
-<text x="1336" y="3188" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 物理手柄: 容器直读 /dev/input/event* (App 侧由</text>
-<text x="1336" y="3205.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  GamepadInputLease 屏蔽 Android InputReader 防双发)</text>
-<text x="1336" y="3223.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">• 键鼠/触屏: Path A 由 RootHost evdev_device_mgr</text>
-<text x="1336" y="3240.5" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  EVIOCGRAB 独占后经 Wayland Seat 注入容器;</text>
-<text x="1336" y="3258.0" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="11.5" font-weight="normal" fill="#334155" text-anchor="start">  Path B 由 Android Framework 经 Binder/JNI 注入</text>
-<path d="M 355,518 L 355,626" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<rect x="253.75" y="549" width="202.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#2563EB" stroke-width="1.0"/>
-<rect x="256.25" y="551.5" width="20" height="15" rx="3" fill="#2563EB" stroke="none" stroke-width="0"/>
-<text x="266.25" y="563" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">A</text>
-<text x="368.0" y="563" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#2563EB" text-anchor="middle">onCreate / surfaceChanged</text>
-<path d="M 515,716 L 537,716" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<path d="M 1002,716 L 1024,716" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<path d="M 1250,806 L 1250,1046" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<rect x="1100.0" y="1015" width="300.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#2563EB" stroke-width="1.0"/>
-<rect x="1102.5" y="1017.5" width="20" height="15" rx="3" fill="#2563EB" stroke="none" stroke-width="0"/>
-<text x="1112.5" y="1029" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">A</text>
-<text x="1263.0" y="1029" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#2563EB" text-anchor="middle">TX_CREATE / TX_CONFIGURE(SDR) / TX_START</text>
-<path d="M 1250,1122 L 1250,1228" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<path d="M 280,1342 L 280,1446" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<rect x="146.25" y="1369" width="267.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#2563EB" stroke-width="1.0"/>
-<rect x="148.75" y="1371.5" width="20" height="15" rx="3" fill="#2563EB" stroke="none" stroke-width="0"/>
-<text x="158.75" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">A</text>
-<text x="293.0" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#2563EB" text-anchor="middle">Native.nativeCreate/Configure/Start</text>
-<path d="M 70,1534 L 16,1534 L 16,2228 L 70,2228" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<rect x="73.75" y="2062" width="202.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#2563EB" stroke-width="1.0"/>
-<rect x="76.25" y="2064.5" width="20" height="15" rx="3" fill="#2563EB" stroke="none" stroke-width="0"/>
-<text x="86.25" y="2076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">A</text>
-<text x="188.0" y="2076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#2563EB" text-anchor="middle">wc_create() -&gt; wc_start()</text>
-<path d="M 515,2228 L 537,2228" fill="none" stroke="#2563EB" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-blue)"/>
-<path d="M 365,3140 L 365,3062 L 1200,3062 L 1200,2318" fill="none" stroke="#059669" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<rect x="590.25" y="3055" width="319.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#059669" stroke-width="1.0"/>
-<rect x="592.75" y="3057.5" width="20" height="15" rx="3" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="602.75" y="3069" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">B</text>
-<text x="763.0" y="3069" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#059669" text-anchor="middle">SCM_RIGHTS: wl_shm / DMA-BUF FD + sync_file</text>
-<path d="M 1200,2318 L 1200,2540 L 997,2540 L 997,2606" fill="none" stroke="#059669" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<rect x="993.75" y="2527" width="202.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#059669" stroke-width="1.0"/>
-<rect x="996.25" y="2529.5" width="20" height="15" rx="3" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1006.25" y="2541" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">B</text>
-<text x="1108.0" y="2541" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#059669" text-anchor="middle">commit -&gt; dmabuf / wl_shm</text>
-<path d="M 692,2700 L 670,2700" fill="none" stroke="#059669" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<path d="M 1302,2700 L 1324,2700" fill="none" stroke="#059669" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<path d="M 370,2796 L 370,2826" fill="none" stroke="#059669" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<rect x="259.0" y="2800" width="222.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#059669" stroke-width="1.0"/>
-<rect x="261.5" y="2802.5" width="20" height="15" rx="3" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="271.5" y="2814" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">B</text>
-<text x="383.0" y="2814" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#059669" text-anchor="middle">VkSwapchain -&gt; ANativeWindow</text>
-<path d="M 1650,2796 L 1650,2826" fill="none" stroke="#059669" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<rect x="1506.5" y="2800" width="287.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#059669" stroke-width="1.0"/>
-<rect x="1509.0" y="2802.5" width="20" height="15" rx="3" fill="#059669" stroke="none" stroke-width="0"/>
-<text x="1519.0" y="2814" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">B</text>
-<text x="1663.0" y="2814" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#059669" text-anchor="middle">ASurfaceTransaction -&gt; ASurfaceControl</text>
-<path d="M 1650,3140 L 1650,3062 L 2045,3062 L 2045,1802 L 982,1802" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1513.0" y="3055" width="274.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<rect x="1515.5" y="3057.5" width="20" height="15" rx="3" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1525.5" y="3069" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">C</text>
-<text x="1663.0" y="3069" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">Path A: evdev /dev/input (EVIOCGRAB)</text>
-<path d="M 982,1802 L 1004,1802" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<path d="M 1240,1728 L 1240,1622" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1151.75" y="1653" width="176.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<rect x="1154.25" y="1655.5" width="20" height="15" rx="3" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1164.25" y="1667" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">C</text>
-<text x="1253.0" y="1667" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">post_input_if_epoch()</text>
-<path d="M 1479,1802 L 1501,1802" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<path d="M 1740,1728 L 1740,1342" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1645.25" y="1369" width="189.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<rect x="1647.75" y="1371.5" width="20" height="15" rx="3" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1657.75" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">C</text>
-<text x="1753.0" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">CB_HUD_TOUCH / SHORTCUT</text>
-<path d="M 1740,1228 L 1740,1122" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<path d="M 1740,1046 L 1740,806" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1580.25" y="1015" width="319.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<rect x="1582.75" y="1017.5" width="20" height="15" rx="3" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1592.75" y="1029" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">C</text>
-<text x="1753.0" y="1029" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">HudTouchEventAssembler / KeyInputDispatcher</text>
-<path d="M 1501,716 L 1479,716" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1382.25" y="675" width="215.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<rect x="1384.75" y="677.5" width="20" height="15" rx="3" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1394.75" y="689" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">C</text>
-<text x="1503.0" y="689" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">Path B: TX_SEND_TOUCH_BATCH</text>
-<path d="M 1040,1622 L 1040,2073 L 1340,2073 L 1340,2140" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1082.25" y="2062" width="215.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<rect x="1084.75" y="2064.5" width="20" height="15" rx="3" fill="#D97706" stroke="none" stroke-width="0"/>
-<text x="1094.75" y="2076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">C</text>
-<text x="1203.0" y="2076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">wc_post_input() -&gt; seat.cpp</text>
-<path d="M 1510,1446 L 1510,1342" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linejoin="round" marker-end="url(#arr-orange)"/>
-<rect x="1378.5" y="1369" width="263.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#D97706" stroke-width="1.0"/>
-<text x="1510" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#D97706" text-anchor="middle">onPointerConstraintChanged / Clipboard</text>
-<path d="M 145,518 L 145,626" fill="none" stroke="#DC2626" stroke-width="2.3" stroke-dasharray="5,3" stroke-linejoin="round" marker-end="url(#arr-red)"/>
-<rect x="34.0" y="549" width="222.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#DC2626" stroke-width="1.0"/>
-<rect x="36.5" y="551.5" width="20" height="15" rx="3" fill="#DC2626" stroke="none" stroke-width="0"/>
-<text x="46.5" y="563" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D</text>
-<text x="158.0" y="563" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#DC2626" text-anchor="middle">surfaceDestroyed / onDestroy</text>
-<path d="M 1024,770 L 1002,770" fill="none" stroke="#DC2626" stroke-width="2.3" stroke-dasharray="5,3" stroke-linejoin="round" marker-end="url(#arr-red)"/>
-<rect x="629.75" y="549" width="280.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#DC2626" stroke-width="1.0"/>
-<rect x="632.25" y="551.5" width="20" height="15" rx="3" fill="#DC2626" stroke="none" stroke-width="0"/>
-<text x="642.25" y="563" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D</text>
-<text x="783.0" y="563" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#DC2626" text-anchor="middle">linkToDeath -&gt; recoverFromHostDeath()</text>
-<path d="M 940,1342 L 940,1446" fill="none" stroke="#DC2626" stroke-width="2.3" stroke-dasharray="5,3" stroke-linejoin="round" marker-end="url(#arr-red)"/>
-<rect x="816.0" y="1369" width="248.0" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#DC2626" stroke-width="1.0"/>
-<rect x="818.5" y="1371.5" width="20" height="15" rx="3" fill="#DC2626" stroke="none" stroke-width="0"/>
-<text x="828.5" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D</text>
-<text x="953.0" y="1383" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#DC2626" text-anchor="middle">shutdownAll() -&gt; nativeDestroy()</text>
-<path d="M 550,1622 L 550,2140" fill="none" stroke="#DC2626" stroke-width="2.3" stroke-dasharray="5,3" stroke-linejoin="round" marker-end="url(#arr-red)"/>
-<rect x="448.75" y="2062" width="202.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#DC2626" stroke-width="1.0"/>
-<rect x="451.25" y="2064.5" width="20" height="15" rx="3" fill="#DC2626" stroke="none" stroke-width="0"/>
-<text x="461.25" y="2076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle">D</text>
-<text x="563.0" y="2076" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#DC2626" text-anchor="middle">wc_stop() -&gt; wc_destroy()</text>
-<path d="M 995,3140 L 995,3080 L 2105,3080 L 2105,898 L 1978,898" fill="none" stroke="#059669" stroke-width="2.3" stroke-dasharray="4,3" stroke-linejoin="round" marker-end="url(#arr-green)"/>
-<rect x="1836.75" y="1954" width="256.5" height="20" rx="4" fill="#FFFFFF" fill-opacity="0.98" stroke="#059669" stroke-width="1.0"/>
-<text x="1965" y="1968" font-family="Segoe UI, Microsoft YaHei, sans-serif" font-size="10.5" font-weight="bold" fill="#059669" text-anchor="middle">wayshim-camera.sock + ashmem (App 进程)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="3080" viewBox="0 0 1920 3080">
+  <rect width="100%" height="100%" fill="#FFFFFF"/>
+  <defs>
+    <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#5B1987"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1E6F50"/>
+    </marker>
+    <marker id="arr-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#9A6700"/>
+    </marker>
+    <marker id="arr-d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#9E2A2B"/>
+    </marker>
+  </defs>
+
+  <!-- Masthead (Wayshim Editorial UI) -->
+  <rect x="64" y="48" width="1792" height="3" fill="#5B1987"/>
+  <text x="64" y="96" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="bold" fill="#121212">Wayshim Global Architecture &amp; End-to-End Data Flow</text>
+  <text x="64" y="126" font-family="Segoe UI, sans-serif" font-size="14" fill="#595959">Flat Editorial Baseline  ·  Derived directly from repository source  ·  Process Boundaries &amp; Four Core Chains</text>
+  <line x1="64" y1="150" x2="1856" y2="150" stroke="#D9D9D9" stroke-width="1"/>
+
+  <!-- Legend Strip -->
+  <text x="64" y="184" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#121212" letter-spacing="0.8">CHAINS</text>
+  <line x1="140" y1="180" x2="168" y2="180" stroke="#5B1987" stroke-width="2"/>
+  <text x="176" y="184" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#5B1987">[A] Startup</text>
+  <line x1="286" y1="180" x2="314" y2="180" stroke="#1E6F50" stroke-width="2"/>
+  <text x="322" y="184" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#1E6F50">[B] Graphics &amp; Media</text>
+  <line x1="488" y1="180" x2="516" y2="180" stroke="#9A6700" stroke-width="2"/>
+  <text x="524" y="184" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#9A6700">[C] Input &amp; Callbacks</text>
+  <line x1="696" y1="180" x2="724" y2="180" stroke="#9E2A2B" stroke-width="2" stroke-dasharray="4,3"/>
+  <text x="732" y="184" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#9E2A2B">[D] Teardown &amp; Recovery</text>
+
+  <text x="1350" y="184" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#121212" letter-spacing="0.8">STATUS</text>
+  <text x="1424" y="184" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#1E6F50">VERIFIED</text>
+  <text x="1496" y="184" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">·</text>
+  <text x="1510" y="184" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#9A6700">PARTIAL</text>
+  <text x="1584" y="184" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">|  Kotlin / JNI / C11 / C++20</text>
+  <line x1="64" y1="204" x2="1856" y2="204" stroke="#D9D9D9" stroke-width="1"/>
+
+  <!-- ===================================================================== -->
+  <!-- PROCESS 01: ANDROID APP PROCESS                                       -->
+  <!-- ===================================================================== -->
+  <rect x="64" y="240" width="1792" height="2" fill="#5B1987"/>
+  <text x="64" y="272" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#5B1987" letter-spacing="1.2">01</text>
+  <text x="94" y="272" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="bold" fill="#121212">Android App Process (com.wayshim.wayland · unprivileged u0_a* · Kotlin)</text>
+  <text x="1856" y="272" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959" text-anchor="end">LAYER 1–2  ·  APP UI &amp; BINDER CLIENT</text>
+
+  <!-- Layer 1 Cards (y=298..540, h=242) -->
+  <!-- Card 1.1 -->
+  <rect x="64" y="298" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="298" width="430" height="2" fill="#121212"/>
+  <text x="82" y="328" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">MainActivity / SecondaryActivity</text>
+  <text x="476" y="328" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="342" x2="476" y2="342" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="366" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">MainActivity.kt · SecondaryActivity.kt</text>
+  <text x="82" y="390" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• SurfaceHolder.Callback (surfaceChanged/Destroyed)</text>
+  <text x="82" y="412" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Native.ActivityCallbacks (disconnect, constraint, err)</text>
+  <text x="82" y="434" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• 4-tier cleanup: focus / surface / disconnect / stop</text>
+  <text x="82" y="456" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• sWindowsBySocket task-stack dedup</text>
+  <text x="82" y="478" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• MainActivityOverlayHelper + DisplayViewport.kt</text>
+  <text x="82" y="500" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  (SurfaceView scaling, letterbox &amp; coord authority)</text>
+
+  <!-- Card 1.2 -->
+  <rect x="518" y="298" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="518" y="298" width="430" height="2" fill="#121212"/>
+  <text x="536" y="328" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">HUD Overlay &amp; Virtual Keyboard</text>
+  <text x="930" y="328" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="536" y1="342" x2="930" y2="342" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="536" y="366" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">HudOverlayView.kt · HudEditorController.kt</text>
+  <text x="536" y="390" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• HudEditorActivity, HudActionDispatcher, HudLayoutProfile</text>
+  <text x="536" y="412" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Freeform buttons / D-Pad / Trackpoint / Combos</text>
+  <text x="536" y="434" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• VirtualKeyboardView.kt (+LayoutHelper / Renderer)</text>
+  <text x="536" y="456" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Portrait floating &amp; Landscape split-arc layouts</text>
+  <text x="536" y="478" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Touchpad.kt (On-screen / Captured touchpad FSM)</text>
+
+  <!-- Card 1.3 -->
+  <rect x="972" y="298" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="972" y="298" width="430" height="2" fill="#121212"/>
+  <text x="990" y="328" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">Settings &amp; Config Truth</text>
+  <text x="1384" y="328" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="990" y1="342" x2="1384" y2="342" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="990" y="366" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">AppSettingsStore.kt (wayshim_settings)</text>
+  <text x="990" y="390" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Resolution / DPI / Auto-fit / VRR / Audio / Shortcuts</text>
+  <text x="990" y="412" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Retains KEY_HDR_ENABLED key; always emits SDR</text>
+  <text x="990" y="434" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• SettingsActivity.kt + Settings*Pages.kt</text>
+  <text x="990" y="456" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• EditorialUi.kt · LocaleHelper.kt</text>
+  <text x="990" y="478" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• ContainerSessionStore.kt</text>
+  <text x="990" y="500" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  (&lt;cacheDir&gt;/containers/&lt;id&gt;/wayland-0 discovery)</text>
+
+  <!-- Card 1.4 -->
+  <rect x="1426" y="298" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1426" y="298" width="430" height="2" fill="#121212"/>
+  <text x="1444" y="328" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">System &amp; Media Adapters</text>
+  <text x="1838" y="328" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1444" y1="342" x2="1838" y2="342" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1444" y="366" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">Android Framework Boundary</text>
+  <text x="1444" y="390" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• MainActivityMediaHelper.kt: Audio focus &amp; perms</text>
+  <text x="1444" y="412" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• OplusRefreshRateLease.kt: oplus_vrr_service lease</text>
+  <text x="1444" y="434" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Clipboard.kt: ClipboardManager &lt;-&gt; Native CBs</text>
+  <text x="1444" y="456" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• CameraServices.kt: loads libwayshim_consumer.so</text>
+  <text x="1444" y="478" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  (runs Camera2 NDK in-app; no RootHost Binder)</text>
+  <text x="1444" y="500" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• SuCommand.kt: background whitelist probe</text>
+
+  <!-- Layer 2 Cards (y=600..842, h=242) -->
+  <!-- Card 2.1 -->
+  <rect x="64" y="600" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="600" width="430" height="2" fill="#5B1987"/>
+  <text x="82" y="630" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">DisplaySessionController</text>
+  <text x="476" y="630" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="644" x2="476" y2="644" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="668" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">DisplaySessionController.kt</text>
+  <text x="82" y="692" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• bind() / unbind() to DisplaySessionService</text>
+  <text x="82" y="714" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• scheduleReconnect() 350ms debounce / 1200ms cooldown</text>
+  <text x="82" y="736" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• startNative(): binds ActivityCallbacks proxy to</text>
+  <text x="82" y="758" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  boundNative ref (blocks stale host callbacks)</text>
+  <text x="82" y="780" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• detachNativeSurface() / stopDisplaySession()</text>
+
+  <!-- Card 2.2 -->
+  <rect x="518" y="600" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="518" y="600" width="430" height="2" fill="#5B1987"/>
+  <text x="536" y="630" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">DisplaySessionService</text>
+  <text x="930" y="630" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="536" y1="644" x2="930" y2="644" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="536" y="668" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">DisplaySessionService.kt (ForegroundService)</text>
+  <text x="536" y="692" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• sessions Map&lt;String, SessionEntry&gt; (survives Activity)</text>
+  <text x="536" y="714" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• FileObserver for container socket hot-discovery</text>
+  <text x="536" y="736" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• applySessionConfig(): fixed hdrEnabled=false (SDR)</text>
+  <text x="536" y="758" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• recoverFromHostDeath() + HostRecoveryPolicy.kt</text>
+  <text x="536" y="780" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  (60s backoff 1s-&gt;16s; stops after &gt;=3 crashes)</text>
+
+  <!-- Card 2.3 -->
+  <rect x="972" y="600" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="972" y="600" width="430" height="2" fill="#5B1987"/>
+  <text x="990" y="630" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">HostClient / Provider / Native</text>
+  <text x="1384" y="630" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="990" y1="644" x2="1384" y2="644" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="990" y="668" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">WayshimHostClient.kt · WayshimHostProvider.kt</text>
+  <text x="990" y="692" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Spawns WayshimRootHost via su + app_process</text>
+  <text x="990" y="714" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• ContentProvider handshake (callingUid == 0 check)</text>
+  <text x="990" y="736" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Monotonic hostGeneration + callbackMap (ABA guard)</text>
+  <text x="990" y="758" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Native.kt (App Binder proxy + isSessionAlive())</text>
+  <text x="990" y="780" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• WayshimHostBridge.kt (35 TX_* / 10 CB_* / 64 chunks)</text>
+
+  <!-- Card 2.4 -->
+  <rect x="1426" y="600" width="430" height="242" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1426" y="600" width="430" height="2" fill="#9A6700"/>
+  <text x="1444" y="630" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">Path B &amp; Path A Input Controllers</text>
+  <text x="1838" y="630" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1444" y1="644" x2="1838" y2="644" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1444" y="668" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">InputBridgeController.kt · TouchLedger.kt</text>
+  <text x="1444" y="692" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• CapturedPointerController.kt (captureMouseForced)</text>
+  <text x="1444" y="714" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• KeyInputDispatcher.kt + KeyCodeMapper / KeyResolver</text>
+  <text x="1444" y="736" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• TabletBridge.kt + TabletInput.kt (stylus frames)</text>
+  <text x="1444" y="758" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• ImmersiveInputController.kt + AutomaticImmersiveEntry</text>
+  <text x="1444" y="780" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• HudTouchEventAssembler.kt (CB_HUD_TOUCH -&gt; MotionEvent)</text>
+
+  <!-- In-App Camera2 Strip (y=874..962, h=88) -->
+  <rect x="64" y="874" width="1792" height="88" fill="#F5F2F8" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="84" y="902" font-family="Segoe UI, sans-serif" font-size="13" font-weight="bold" fill="#121212">In-App Camera2 NDK Direct Path (Independent of WayshimRootHost)</text>
+  <text x="1836" y="902" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <text x="84" y="926" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">MainActivity.onResume() -&gt; MainActivityMediaHelper.applyCameraState() -&gt; CameraServices.syncEnabled() -&gt; JNI nativeInitCameraService()</text>
+  <text x="84" y="946" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">camera_service.c / camera_capture.c / camera_transport.c: Camera2 NDK (AImageReader NV21) -&gt; ashmem double buffer -&gt; App epoll thread -&gt; wayshim-camera.sock</text>
+
+  <!-- ===================================================================== -->
+  <!-- BINDER IPC BOUNDARY BAND                                              -->
+  <!-- ===================================================================== -->
+  <rect x="64" y="1008" width="1792" height="72" fill="#F5F2F8"/>
+  <line x1="64" y1="1008" x2="1856" y2="1008" stroke="#5B1987" stroke-width="1.5"/>
+  <line x1="64" y1="1080" x2="1856" y2="1080" stroke="#5B1987" stroke-width="1.5"/>
+  <text x="960" y="1038" font-family="Georgia, 'Times New Roman', serif" font-size="15.5" font-weight="bold" fill="#5B1987" text-anchor="middle">Cross-Process Binder IPC Boundary: IWayshimHost (35 TX_*)  &lt;====&gt;  IWayshimClient (10 CB_*)</text>
+  <text x="960" y="1062" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256" text-anchor="middle">TX_CREATE / CONFIGURE / START / STOP / DETACH_SURFACE · TX_SEND_TOUCH_BATCH(64) · TX_PIPELINE_START/STOP  |  CB_ON_CLIENT_DISCONNECTED · CB_POINTER_CONSTRAINT · CB_HUD_TOUCH · CB_LOCAL_SHORTCUT</text>
+
+  <!-- ===================================================================== -->
+  <!-- PROCESS 02: WAYSHIM ROOT HOST PROCESS                                 -->
+  <!-- ===================================================================== -->
+  <rect x="64" y="1126" width="1792" height="2" fill="#121212"/>
+  <text x="64" y="1158" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#5B1987" letter-spacing="1.2">02</text>
+  <text x="94" y="1158" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="bold" fill="#121212">WayshimRootHost Privileged Process (su + app_process · uid=0)</text>
+  <text x="1856" y="1158" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959" text-anchor="end">LAYER 2R–6  ·  KOTLIN HOST -&gt; JNI -&gt; C11 -&gt; C++20 CORE</text>
+
+  <!-- Layer 2R (y=1184..1344, h=160) -->
+  <rect x="64" y="1184" width="1136" height="160" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="1184" width="1136" height="2" fill="#121212"/>
+  <text x="82" y="1214" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">WayshimRootHost (Binder Server &amp; Session Lifecycle Barrier)</text>
+  <text x="1182" y="1214" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="1228" x2="1182" y2="1228" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="1252" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">WayshimRootHost.kt: HostBinder.onTransact() verifies callingUid == expectedClientUid || 0</text>
+  <text x="82" y="1274" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• SessionEntry: nativeHandle + inFlight refcount + closing barrier (destroySessionEntry drains before free)</text>
+  <text x="82" y="1296" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• RemoteActivityTarget / RemoteClipboardTarget / InputPipelineCallbackTarget (via ClientBinder)</text>
+  <text x="82" y="1318" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• client.linkToDeath() -&gt; handleClientDeath() -&gt; shutdownAll() -&gt; nativePipelineStop() + destroy all sessions</text>
+
+  <rect x="1224" y="1184" width="632" height="160" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1224" y="1184" width="632" height="2" fill="#121212"/>
+  <text x="1242" y="1214" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">GamepadInputLease (Child Process)</text>
+  <text x="1838" y="1214" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1242" y1="1228" x2="1838" y2="1228" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1242" y="1252" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">GamepadInputLease.kt (--device-id &lt;devId&gt; &lt;name&gt; &lt;vid&gt; &lt;pid&gt;)</text>
+  <text x="1242" y="1274" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Disables Android InputReader via IInputManager.disableInputDevice()</text>
+  <text x="1242" y="1296" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Blocking Os.poll control pipe (zero-polling); restores on exit ('R')</text>
+
+  <!-- Layer 3: JNI Bridge (y=1400..1606, h=206) -->
+  <text x="64" y="1386" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="bold" fill="#4A4256" letter-spacing="0.8">LAYER 3  ·  JNI / NATIVE BRIDGE (libwayshim_consumer.so — C11, -fvisibility=hidden, 30 exported symbols)</text>
+
+  <!-- Card 3.1 -->
+  <rect x="64" y="1400" width="581" height="206" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="1400" width="581" height="2" fill="#5B1987"/>
+  <text x="82" y="1430" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">native_consumer.c / _internal.h</text>
+  <text x="627" y="1430" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="1444" x2="627" y2="1444" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="1468" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• nativeCreate(): allocates consumer_state (refcnt=1)</text>
+  <text x="82" y="1490" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• nativeConfigure(): validates path (&lt; sun_path, no '..') + SDR</text>
+  <text x="82" y="1512" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• nativeStart(): wc_resolve_socket_path(), ANativeWindow_fromSurface,</text>
+  <text x="82" y="1534" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  ASurfaceControl_fromJava -&gt; wc_create() + wc_start()</text>
+  <text x="82" y="1556" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• nativeDetachSurface / Stop / Destroy: lock -&gt; input_lock</text>
+  <text x="82" y="1578" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  increments surface_epoch &amp; wc_notify_invalidate_target()</text>
+
+  <!-- Card 3.2 -->
+  <rect x="669" y="1400" width="582" height="206" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="669" y="1400" width="582" height="2" fill="#9A6700"/>
+  <text x="687" y="1430" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">native_input_jni.c</text>
+  <text x="1233" y="1430" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="687" y1="1444" x2="1233" y2="1444" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="687" y="1468" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Path B JNI: nativeSendTouch / Key / MouseMotion / Button /</text>
+  <text x="687" y="1490" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  MouseScroll / TabletSample -&gt; wc_post_input_locked(s, &amp;wc_ev)</text>
+  <text x="687" y="1512" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Path A JNI: nativePipelineStart/Stop -&gt; ip_coord_start/stop()</text>
+  <text x="687" y="1534" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  nativePipelineSetTarget -&gt; ip_coord_set_target(s, session_id)</text>
+  <text x="687" y="1556" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  nativePipelineUpdateViewport / nativePipelineUpdatePrefs</text>
+  <text x="687" y="1578" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Clipboard &amp; Audio: nativeSendClipboard / TextInput / SetMic</text>
+
+  <!-- Card 3.3 -->
+  <rect x="1275" y="1400" width="581" height="206" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1275" y="1400" width="581" height="2" fill="#5B1987"/>
+  <text x="1293" y="1430" font-family="Segoe UI, sans-serif" font-size="14" font-weight="bold" fill="#121212">native_callbacks.c &amp; native_topapp.c</text>
+  <text x="1838" y="1430" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1293" y1="1444" x2="1838" y2="1444" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1293" y="1468" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_cb_client_connected -&gt; topapp + clip_listening + state</text>
+  <text x="1293" y="1490" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_cb_client_disconnected -&gt; onClientDisconnected() + clip(false)</text>
+  <text x="1293" y="1512" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_cb_pointer_constraint -&gt; onPointerConstraintChanged(active)</text>
+  <text x="1293" y="1534" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_cb_clipboard_text -&gt; nativeSetClipboardUtf8(byte[])</text>
+  <text x="1293" y="1556" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_cb_fatal_error -&gt; call_display_error(2)</text>
+  <text x="1293" y="1578" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• native_topapp.c + settopapp.c: cgroup/sched helper</text>
+
+  <!-- Layer 4: Input Pipeline & Aux Bridges (y=1662..1980) -->
+  <text x="64" y="1648" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="bold" fill="#4A4256" letter-spacing="0.8">LAYER 4  ·  NATIVE INPUT PIPELINE &amp; AUX BRIDGES (C11, ZERO-POLLING)</text>
+
+  <!-- Row 4.1: 4 columns (y=1662..1838, h=176) -->
+  <rect x="64" y="1662" width="430" height="176" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="1662" width="430" height="2" fill="#9A6700"/>
+  <text x="82" y="1690" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">input_pipeline_coord.c</text>
+  <text x="476" y="1690" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="1704" x2="476" y2="1704" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="1728" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• ip_coord_start(): registers input_target_hooks</text>
+  <text x="82" y="1750" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• coord_hook_surface_ready / invalidate_target</text>
+  <text x="82" y="1772" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• inotify + hotplug_wake_pipe watches /dev/input</text>
+  <text x="82" y="1794" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Syncs ip_viewport + HUD rects + shortcuts</text>
+
+  <rect x="518" y="1662" width="430" height="176" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="518" y="1662" width="430" height="2" fill="#9A6700"/>
+  <text x="536" y="1690" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">evdev_device_mgr &amp; decoder</text>
+  <text x="930" y="1690" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="536" y1="1704" x2="930" y2="1704" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="536" y="1728" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• epoll zero-polling over up to 32 evdev nodes</text>
+  <text x="536" y="1750" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• EVIOCGRAB exclusive grab, safe hot-unplug join</text>
+  <text x="536" y="1772" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• EvdevDecoder: Protocol A/B 16-slot multi-touch</text>
+  <text x="536" y="1794" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• SYN_DROPPED full key &amp; MT slot recovery + EMA</text>
+
+  <rect x="972" y="1662" width="430" height="176" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="972" y="1662" width="430" height="2" fill="#9A6700"/>
+  <text x="990" y="1690" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">input_router &amp; wayland_adapter</text>
+  <text x="1384" y="1690" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="990" y1="1704" x2="1384" y2="1704" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="990" y="1728" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• FSM: IP_TARGET_NONE / READY / DRAINING</text>
+  <text x="990" y="1750" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• HUD hit-test routing (IP_OWN_CORE vs IP_OWN_APP)</text>
+  <text x="990" y="1772" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Single-key local shortcut detection</text>
+  <text x="990" y="1794" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• consumer_state_post_input_if_epoch() check</text>
+
+  <rect x="1426" y="1662" width="430" height="176" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1426" y="1662" width="430" height="2" fill="#9A6700"/>
+  <text x="1444" y="1690" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">binder_cb_queue.c</text>
+  <text x="1838" y="1690" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1444" y1="1704" x2="1838" y2="1704" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1444" y="1728" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Bounded concurrent queue + binder_cb_thread</text>
+  <text x="1444" y="1750" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• MOVE coalescing &amp; cancel_all generation barrier</text>
+  <text x="1444" y="1772" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Dispatches CB_HUD_TOUCH &amp; CB_LOCAL_SHORTCUT</text>
+  <text x="1444" y="1794" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  via InputPipelineCallbackTarget</text>
+
+  <!-- Row 4.2: 2 columns (y=1862..1972, h=110) -->
+  <rect x="64" y="1862" width="884" height="110" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="1890" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">native_audio.c (AAudio Bidirectional Bridge)</text>
+  <text x="930" y="1890" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="1902" x2="930" y2="1902" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="1926" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Dedicated AF_UNIX SOCK_SEQPACKET listener (&lt;dir&gt;/wayshim-audio.sock), outside wl_event_loop</text>
+  <text x="82" y="1948" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Dedicated socket thread + AAudio playback/capture callbacks + ring buffer + silence keepalive</text>
+
+  <rect x="972" y="1862" width="884" height="110" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="990" y="1890" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">clipboard_bridge.c (Unix Socket Clipboard Bridge)</text>
+  <text x="1838" y="1890" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="990" y1="1902" x2="1838" y2="1902" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="990" y="1926" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• AF_UNIX listener (&lt;dir&gt;/wayshim-clipboard.sock) attached to wl_event_loop via wc_watch_fd()</text>
+  <text x="990" y="1948" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Stop unregisters in strict listen_watch -&gt; client_watch -&gt; wake_watch order; 4 MiB frame cap</text>
+
+  <!-- Layer 5: Wayland Core (y=2030..2336) -->
+  <text x="64" y="2016" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="bold" fill="#4A4256" letter-spacing="0.8">LAYER 5  ·  WAYLAND CORE (libwayland_core.so — Pure C11 ABI + C++20 -fno-exceptions -fno-rtti, Zero-Polling)</text>
+
+  <!-- Row 5.1: 3 columns (y=2030..2222, h=192) -->
+  <rect x="64" y="2030" width="460" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="2030" width="460" height="2" fill="#1E6F50"/>
+  <text x="82" y="2058" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">include/wayland_core.h (C11 ABI)</text>
+  <text x="506" y="2058" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="2072" x2="506" y2="2072" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="2096" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_create / wc_destroy / wc_start / wc_stop</text>
+  <text x="82" y="2118" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_set_native_window / wc_set_surface_control</text>
+  <text x="82" y="2140" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_resize_output / set_viewport / set_scale</text>
+  <text x="82" y="2162" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_post_input / wc_post_clipboard_utf8 / text</text>
+  <text x="82" y="2184" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_watch_fd / unwatch_fd · wc_callbacks_t (7 CBs)</text>
+
+  <rect x="548" y="2030" width="540" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="548" y="2030" width="540" height="2" fill="#1E6F50"/>
+  <text x="566" y="2058" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">core/event_loop.cpp &amp; core_state.hpp</text>
+  <text x="1070" y="2058" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="566" y1="2072" x2="1070" y2="2072" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="566" y="2096" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• CoreLifecycleState: kCreated/kRunning/kStopping/kDestroyed</text>
+  <text x="566" y="2118" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Single event loop: wl_event_loop_dispatch(loop, -1)</text>
+  <text x="566" y="2140" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Cross-thread cmds: Wait-free SPSC cmd_ring + WakeupEventFd</text>
+  <text x="566" y="2162" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wc_destroy(): self-thread guard, cleans after wc_stop() join</text>
+  <text x="566" y="2184" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• util/raii_ipc.hpp: wc::UniqueFd (CLOEXEC / NONBLOCK)</text>
+
+  <rect x="1112" y="2030" width="744" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1112" y="2030" width="744" height="2" fill="#1E6F50"/>
+  <text x="1130" y="2058" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">Wayland Protocols (wayland/*)</text>
+  <text x="1838" y="2058" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1130" y1="2072" x2="1838" y2="2072" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1130" y="2096" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• xdg_shell.cpp: xdg_wm_base / xdg_surface / xdg_toplevel (primary surface_res check)</text>
+  <text x="1130" y="2118" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• dmabuf.cpp: zwp_linux_dmabuf_v1 v4 (format_table + main_device) | explicit_sync.cpp</text>
+  <text x="1130" y="2140" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• seat.cpp: wl_keyboard / wl_pointer / wl_touch + pointer-constraints-v1 + relative-pointer</text>
+  <text x="1130" y="2162" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• tablet.cpp (tablet-v2) · data_device.cpp (wl_data_device) · text_input.cpp (v3)</text>
+  <text x="1130" y="2184" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• viewport.cpp (wp_viewporter) · wl_compositor, wl_shm, wl_output, fractional-scale</text>
+
+  <!-- Row 5.2: Threading strip (y=2246..2334, h=88) -->
+  <rect x="64" y="2246" width="1792" height="88" fill="#F5F2F8" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="84" y="2272" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="bold" fill="#121212">Wayland Core Ownership &amp; Threading Model</text>
+  <text x="84" y="2294" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">• Event Loop Thread: Sole thread allowed to call wl_display_flush_clients(), wl_resource_post_event(), retire_scanout_layer(), and sync_file callbacks.</text>
+  <text x="84" y="2314" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• External Threads: Enqueue via lock-free SPSC cmd_ring + eventfd; never block on GPU fences. External wc_watch_fd() watches must unregister before wc_destroy().</text>
+
+  <!-- Layer 6: Graphics & Android Display Output (y=2392..2708) -->
+  <text x="64" y="2378" font-family="Segoe UI, sans-serif" font-size="11.5" font-weight="bold" fill="#4A4256" letter-spacing="0.8">LAYER 6  ·  GRAPHICS / RENDERING &amp; ANDROID DISPLAY OUTPUT (Vulkan + AHB + ASurfaceControl, No EGL)</text>
+
+  <!-- Row 6.1: 3 columns (y=2392..2584, h=192) -->
+  <rect x="64" y="2392" width="581" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="2392" width="581" height="2" fill="#1E6F50"/>
+  <text x="82" y="2420" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">vk_renderer.cpp &amp; _internal.hpp</text>
+  <text x="627" y="2420" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="2434" x2="627" y2="2434" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="2458" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Vulkan instance / physical / logical device / Swapchain</text>
+  <text x="82" y="2480" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Fixed lock order: vk_exec_mtx -&gt; pool_mtx</text>
+  <text x="82" y="2502" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• render_shm_frame(): vkAcquireNextImageKHR before staging</text>
+  <text x="82" y="2524" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• recover_unsignaled_fence() recreates semaphores on error</text>
+  <text x="82" y="2546" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• No EGL backend (WC_ERR_EGL is legacy enum name only)</text>
+
+  <rect x="669" y="2392" width="582" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="669" y="2392" width="582" height="2" fill="#1E6F50"/>
+  <text x="687" y="2420" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">vk_dmabuf_ahb.cpp (Buffer Import)</text>
+  <text x="1233" y="2420" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="687" y1="2434" x2="1233" y2="2434" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="687" y="2458" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Tier 2A / 2B / 3 DMA-BUF FD import validation:</text>
+  <text x="687" y="2480" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  modifier + vkGetMemoryFdPropertiesKHR &amp; memoryTypeBits</text>
+  <text x="687" y="2502" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  Tier 2B uses VK_IMAGE_LAYOUT_PREINITIALIZED + rowPitch</text>
+  <text x="687" y="2524" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• AHardwareBuffer (AHB) allocation, import &amp; export</text>
+  <text x="687" y="2546" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Receives acquire sync_file FD from explicit_sync.cpp</text>
+
+  <rect x="1275" y="2392" width="581" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1275" y="2392" width="581" height="2" fill="#9A6700"/>
+  <text x="1293" y="2420" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">vk_scanout.cpp (Direct Scanout)</text>
+  <text x="1838" y="2420" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#9A6700" text-anchor="end">PARTIAL</text>
+  <line x1="1293" y1="2434" x2="1838" y2="2434" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1293" y="2458" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• ASurfaceTransaction HWC zero-copy direct scanout</text>
+  <text x="1293" y="2480" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Fast-paths eligible DMA-BUF/AHB to SurfaceControl</text>
+  <text x="1293" y="2502" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Seamless fallback to Vulkan Swapchain when ineligible</text>
+  <text x="1293" y="2524" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• retire_scanout_layer() runs strictly on loop thread</text>
+  <text x="1293" y="2546" font-family="Segoe UI, sans-serif" font-size="12" fill="#9A6700">• Mali / Exynos AHB Scanout pending device validation</text>
+
+  <!-- Row 6.2: Display Output strip (y=2608..2696, h=88) -->
+  <rect x="64" y="2608" width="1792" height="88" fill="#F5F2F8" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="84" y="2634" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="bold" fill="#121212">Android Display Output (SurfaceFlinger Composition)</text>
+  <text x="1836" y="2634" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <text x="84" y="2656" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">• ANativeWindow (Surface) &lt;-- VkSwapchainKHR (Fallback &amp; SHM)   |   ASurfaceControl (SurfaceView) &lt;-- ASurfaceTransaction (Direct Scanout)</text>
+  <text x="84" y="2676" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• On Surface destroy: nativeDetachSurface() -&gt; wc_set_surface_control(NULL, NULL) tears down Swapchain/Scanout while keeping wc_core alive.</text>
+
+  <!-- ===================================================================== -->
+  <!-- PROCESS 03: LINUX CONTAINER                                           -->
+  <!-- ===================================================================== -->
+  <rect x="64" y="2744" width="1792" height="2" fill="#4A4256"/>
+  <text x="64" y="2776" font-family="Segoe UI, sans-serif" font-size="12" font-weight="bold" fill="#5B1987" letter-spacing="1.2">03</text>
+  <text x="94" y="2776" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="bold" fill="#121212">Linux Container (Debian / Ubuntu / etc. · AF_UNIX + SCM_RIGHTS / /dev/input)</text>
+
+  <!-- 3 Container Cards (y=2802..2994, h=192) -->
+  <rect x="64" y="2802" width="581" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="64" y="2802" width="581" height="2" fill="#4A4256"/>
+  <text x="82" y="2830" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">Wayland Clients &amp; Proxy</text>
+  <text x="627" y="2830" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="82" y1="2844" x2="627" y2="2844" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="82" y="2868" font-family="Segoe UI, sans-serif" font-size="12" fill="#4A4256">wayshim-wayland-proxy / Niri / Xwayland / Apps</text>
+  <text x="82" y="2892" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Connects to &lt;cacheDir&gt;/containers/&lt;id&gt;/wayland-0</text>
+  <text x="82" y="2914" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Submits wl_shm / linux-dmabuf FD + sync_file FD</text>
+  <text x="82" y="2936" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Receives xdg_toplevel configure, frame &amp; seat events</text>
+
+  <rect x="669" y="2802" width="582" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="669" y="2802" width="582" height="2" fill="#4A4256"/>
+  <text x="687" y="2830" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">Bridge Clients (Audio / Clip / Camera)</text>
+  <text x="1233" y="2830" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="687" y1="2844" x2="1233" y2="2844" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="687" y="2868" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• PipeWire -&gt; wayshim-audio.sock (PCM datagrams)</text>
+  <text x="687" y="2892" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• wayshim-clipboard-bridge -&gt; wayshim-clipboard.sock</text>
+  <text x="687" y="2914" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Camera Client -&gt; wayshim-camera.sock (App epoll)</text>
+  <text x="687" y="2936" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  control channel + ashmem SHM FD (SCM_RIGHTS) frames</text>
+
+  <rect x="1275" y="2802" width="581" height="192" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <rect x="1275" y="2802" width="581" height="2" fill="#4A4256"/>
+  <text x="1293" y="2830" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="bold" fill="#121212">Input Device Nodes (/dev/input/*)</text>
+  <text x="1838" y="2830" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="bold" fill="#1E6F50" text-anchor="end">VERIFIED</text>
+  <line x1="1293" y1="2844" x2="1838" y2="2844" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1293" y="2868" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Gamepad: Container reads /dev/input/event* directly</text>
+  <text x="1293" y="2892" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">  (GamepadInputLease disables Android InputReader)</text>
+  <text x="1293" y="2914" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Path A: EVIOCGRAB -&gt; Wayland Seat injection</text>
+  <text x="1293" y="2936" font-family="Segoe UI, sans-serif" font-size="12" fill="#595959">• Path B: Android Framework -&gt; Binder -&gt; JNI</text>
+
+  <!-- ===================================================================== -->
+  <!-- RESTRAINED ORTHOGONAL CONNECTORS (Routed strictly in gaps & margins)  -->
+  <!-- ===================================================================== -->
+
+  <!-- [A] Startup & Lifecycle -->
+  <path d="M 330,540 L 330,600" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+  <text x="342" y="576" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#5B1987">onCreate / surfaceChanged</text>
+
+  <path d="M 494,720 L 518,720" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+  <path d="M 948,720 L 972,720" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+
+  <path d="M 1160,842 L 1160,1008" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+  <rect x="1032" y="974" width="256" height="20" rx="2" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1160" y="988" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="600" fill="#5B1987" text-anchor="middle">TX_CREATE / CONFIGURE / START</text>
+
+  <path d="M 1160,1080 L 1160,1184" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+  <path d="M 354,1344 L 354,1400" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+  <text x="366" y="1376" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#5B1987">Native.nativeCreate / Configure / Start</text>
+
+  <!-- Left margin track (x=36): native_consumer.c -> wayland_core.h -->
+  <path d="M 64,1500 L 36,1500 L 36,2126 L 64,2126" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+  <text x="44" y="1820" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#5B1987" transform="rotate(-90 44,1820)" text-anchor="middle">[A] wc_create() -&gt; wc_start()</text>
+
+  <path d="M 524,2126 L 548,2126" fill="none" stroke="#5B1987" stroke-width="1.6" marker-end="url(#arr-a)"/>
+
+  <!-- [D] Teardown & Recovery (subtle dashed crimson) -->
+  <path d="M 140,540 L 140,600" fill="none" stroke="#9E2A2B" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-d)"/>
+  <text x="150" y="576" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#9E2A2B">surfaceDestroyed / onDestroy</text>
+
+  <path d="M 972,770 L 948,770" fill="none" stroke="#9E2A2B" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-d)"/>
+  <path d="M 940,1344 L 940,1400" fill="none" stroke="#9E2A2B" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-d)"/>
+  <text x="952" y="1376" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#9E2A2B">shutdownAll() -&gt; nativeDestroy()</text>
+
+  <!-- [B] Graphics & Media -->
+  <path d="M 354,2802 L 354,2720 L 24,2720 L 24,2170 L 64,2170" fill="none" stroke="#1E6F50" stroke-width="1.6" marker-end="url(#arr-b)"/>
+  <text x="190" y="2712" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#1E6F50" text-anchor="middle">[B] SCM_RIGHTS: wl_shm / DMA-BUF + sync_file</text>
+
+  <path d="M 645,2488 L 669,2488" fill="none" stroke="#1E6F50" stroke-width="1.6" marker-end="url(#arr-b)"/>
+  <path d="M 1251,2488 L 1275,2488" fill="none" stroke="#1E6F50" stroke-width="1.6" marker-end="url(#arr-b)"/>
+  <path d="M 354,2584 L 354,2608" fill="none" stroke="#1E6F50" stroke-width="1.6" marker-end="url(#arr-b)"/>
+  <path d="M 1565,2584 L 1565,2608" fill="none" stroke="#1E6F50" stroke-width="1.6" marker-end="url(#arr-b)"/>
+
+  <!-- Right margin track (x=1892): Container Camera -> In-App Camera2 -->
+  <path d="M 1251,2900 L 1264,2900 L 1264,2720 L 1892,2720 L 1892,918 L 1856,918" fill="none" stroke="#1E6F50" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-b)"/>
+  <text x="1882" y="1820" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#1E6F50" transform="rotate(-90 1882,1820)" text-anchor="middle">[B] wayshim-camera.sock + ashmem (App Process)</text>
+
+  <!-- [C] Input & Callbacks -->
+  <path d="M 1426,720 L 1402,720" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
+  <path d="M 948,1750 L 972,1750" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
+  <path d="M 1402,1750 L 1426,1750" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
+
+  <path d="M 1187,1662 L 1187,1606" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
+  <text x="1198" y="1636" font-family="Segoe UI, sans-serif" font-size="11" font-weight="600" fill="#9A6700">post_input_if_epoch()</text>
+
+  <path d="M 1640,1662 L 1640,1624 L 1874,1624 L 1874,1080" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
+  <path d="M 1640,1008 L 1640,842" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
+  <rect x="1508" y="974" width="264" height="20" rx="2" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/>
+  <text x="1640" y="988" font-family="Segoe UI, sans-serif" font-size="10.5" font-weight="600" fill="#9A6700" text-anchor="middle">CB_HUD_TOUCH / CB_LOCAL_SHORTCUT</text>
+
+  <!-- Right outer track (x=1874): Container /dev/input -> evdev_device_mgr -->
+  <path d="M 1856,2898 L 1874,2898 L 1874,1850 L 733,1850 L 733,1838" fill="none" stroke="#9A6700" stroke-width="1.6" marker-end="url(#arr-c)"/>
 </svg>

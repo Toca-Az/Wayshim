@@ -22,14 +22,8 @@ import kotlin.math.roundToInt
 class HudTouchpadView(
     context: Context,
     private val mModel: HudButton,
-    private val mDispatcher: TouchpadDispatcher?
+    private val mOverlay: HudOverlayView?
 ) : View(context) {
-    interface TouchpadDispatcher {
-        fun onPointerMove(dx: Float, dy: Float)
-        fun onPointerClick(button: Int)
-        fun onPointerButton(button: Int, pressed: Boolean)
-        fun onPointerScroll(dx: Float, dy: Float)
-    }
 
     private val mPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -65,7 +59,7 @@ class HudTouchpadView(
         if (mIsTouching && !mHasMoved && !mIsTwoFinger) {
             mHoldTriggered = true
             if (mModel.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            mDispatcher?.onPointerClick(2)
+            mOverlay?.onPointerClick(2)
         }
     }
 
@@ -79,7 +73,7 @@ class HudTouchpadView(
         if (editMode) {
             mIsTouching = false
             mHandler.removeCallbacks(mHoldRunnable)
-            if (mIsDraggingLeftButton) mDispatcher?.onPointerButton(1, false)
+            if (mIsDraggingLeftButton) mOverlay?.onPointerButton(1, false)
             mIsDraggingLeftButton = false
             mActivePointerId1 = MotionEvent.INVALID_POINTER_ID
             mActivePointerId2 = MotionEvent.INVALID_POINTER_ID
@@ -197,7 +191,7 @@ class HudTouchpadView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                val d = mDispatcher ?: return true
+                val d = mOverlay ?: return true
                 if (mIsTwoFinger && event.pointerCount >= 2) {
                     mHandler.removeCallbacks(mHoldRunnable)
                     val idx1 = event.findPointerIndex(mActivePointerId1)
@@ -250,7 +244,7 @@ class HudTouchpadView(
                         hypot((event.getX(idx2) - mDownX2).toDouble(), (event.getY(idx2) - mDownY2).toDouble()).toFloat()
                     } else 0f
                     if (duration < 250 && dist2 < 18f * density) {
-                        mDispatcher?.onPointerClick(2)
+                        mOverlay?.onPointerClick(2)
                         if (mModel.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     }
                     mActivePointerId2 = MotionEvent.INVALID_POINTER_ID
@@ -264,7 +258,7 @@ class HudTouchpadView(
 
                 when {
                     mIsDraggingLeftButton -> {
-                        mDispatcher?.onPointerButton(1, false)
+                        mOverlay?.onPointerButton(1, false)
                         mIsDraggingLeftButton = false
                         mIsDoubleTapCandidate = false
                         mLastTapUpTime = 0L
@@ -275,7 +269,7 @@ class HudTouchpadView(
                     }
                     !mIsTwoFinger && !mHasMoved && duration < 280 -> {
                         if (mIsDoubleTapCandidate) {
-                            mDispatcher?.let { d ->
+                            mOverlay?.let { d ->
                                 d.onPointerClick(1)
                                 postDelayed({ d.onPointerClick(1) }, 45)
                             }
@@ -283,7 +277,7 @@ class HudTouchpadView(
                             mIsDoubleTapCandidate = false
                             mLastTapUpTime = 0L
                         } else {
-                            mDispatcher?.onPointerClick(1)
+                            mOverlay?.onPointerClick(1)
                             if (mModel.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             mLastTapUpTime = now
                             mLastTapUpX = mDownX1
@@ -302,7 +296,7 @@ class HudTouchpadView(
             }
             MotionEvent.ACTION_CANCEL -> {
                 mHandler.removeCallbacks(mHoldRunnable)
-                if (mIsDraggingLeftButton) mDispatcher?.onPointerButton(1, false)
+                if (mIsDraggingLeftButton) mOverlay?.onPointerButton(1, false)
                 mIsDraggingLeftButton = false
                 mIsDoubleTapCandidate = false
                 mHoldTriggered = false

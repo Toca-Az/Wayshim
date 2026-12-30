@@ -18,7 +18,6 @@ object CameraServices {
     @JvmStatic external fun nativeInitCameraService()
     @JvmStatic external fun nativeDestroyCameraService()
 
-    @JvmStatic
     fun computePrimaryCameraSocket(ctx: Context, waylandSocketPath: String?): String? {
         val trimmed = waylandSocketPath?.trim().orEmpty()
         val wl = trimmed.ifEmpty { File(ctx.cacheDir, "wayland-0").absolutePath }
@@ -31,7 +30,6 @@ object CameraServices {
         return "$dir/wayshim-camera.sock"
     }
 
-    @JvmStatic
     fun syncEnabled(ctx: Context, enabled: Boolean, waylandSocketPath: String?) {
         synchronized(LOCK) {
             if (!enabled) {
@@ -49,7 +47,6 @@ object CameraServices {
         }
     }
 
-    @JvmStatic
     fun shutdown() {
         synchronized(LOCK) {
             if (sInitialized) {

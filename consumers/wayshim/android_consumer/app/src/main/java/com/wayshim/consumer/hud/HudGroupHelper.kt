@@ -12,11 +12,9 @@ import java.util.function.Consumer
  * for [HudOverlayView].
  */
 internal object HudGroupHelper {
-    @JvmStatic
     fun canJoinGroup(model: HudButton?): Boolean =
         model != null && HudButton.WIDGET_STANDARD == model.widgetType
 
-    @JvmStatic
     fun findGroupUnder(
         container: FrameLayout?,
         left: Float,
@@ -39,7 +37,6 @@ internal object HudGroupHelper {
         return null
     }
 
-    @JvmStatic
     fun ensureGroupFits(group: HudButton?) {
         if (group == null || group.children.isEmpty()) return
         val gap = 4
@@ -60,7 +57,6 @@ internal object HudGroupHelper {
         }
     }
 
-    @JvmStatic
     fun getSiblingBounds(container: FrameLayout?, layout: HudLayout?, exclude: HudButton?): List<RectF> {
         val list = ArrayList<RectF>()
         if (container == null || layout == null) return list
@@ -73,7 +69,6 @@ internal object HudGroupHelper {
         return list
     }
 
-    @JvmStatic
     fun showMoveIntoGroupChooser(
         ctx: Context,
         activeLayout: HudLayout,

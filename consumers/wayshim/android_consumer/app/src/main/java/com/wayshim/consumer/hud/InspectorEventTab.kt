@@ -18,7 +18,7 @@ import com.wayshim.consumer.R
 /** Event tab (Primary/Popup/Long-press bindings, Super Gesture / D-Pad directions, Pointer settings). */
 internal class InspectorEventTab(
     private val mCtx: Context,
-    private val mHost: HudInspectorUi.Host
+    private val mHost: HudPropertyInspectorView
 ) {
     val view: ScrollView
 

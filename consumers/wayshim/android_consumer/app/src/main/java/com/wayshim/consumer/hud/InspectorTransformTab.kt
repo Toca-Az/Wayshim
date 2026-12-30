@@ -11,7 +11,7 @@ import com.wayshim.consumer.R
 /** Transform tab (Width, Height, Corner Radius, Corner Shape) for [HudPropertyInspectorView]. */
 internal class InspectorTransformTab(
     ctx: Context,
-    host: HudInspectorUi.Host,
+    host: HudPropertyInspectorView,
     aspectRatioLocked: Boolean
 ) {
     val view: ScrollView

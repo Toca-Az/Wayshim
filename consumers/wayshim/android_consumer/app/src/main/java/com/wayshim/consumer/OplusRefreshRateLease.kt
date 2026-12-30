@@ -24,7 +24,6 @@ internal object OplusRefreshRateLease {
     private var policyEnabled = false
     private var failureLogged = false
 
-    @JvmStatic
     fun acquire(owner: Any?): Boolean {
         if (owner == null) return false
         synchronized(LOCK) {
@@ -38,7 +37,6 @@ internal object OplusRefreshRateLease {
         }
     }
 
-    @JvmStatic
     fun release(owner: Any?) {
         if (owner == null) return
         synchronized(LOCK) {

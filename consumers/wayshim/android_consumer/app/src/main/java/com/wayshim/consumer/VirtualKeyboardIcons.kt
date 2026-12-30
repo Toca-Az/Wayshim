@@ -7,7 +7,6 @@ import android.graphics.Typeface
 
 /** Static vector keycap icon drawing helpers for [VirtualKeyboardView]. */
 internal object VirtualKeyboardIcons {
-    @JvmStatic
     fun drawKeyIcon(
         canvas: Canvas,
         internalLabel: String?,
@@ -28,7 +27,6 @@ internal object VirtualKeyboardIcons {
         else -> false
     }
 
-    @JvmStatic
     fun drawDismissIcon(
         canvas: Canvas,
         iconPaint: Paint,
@@ -71,7 +69,6 @@ internal object VirtualKeyboardIcons {
         iconPaint.alpha = alpha
     }
 
-    @JvmStatic
     fun drawShiftIcon(
         canvas: Canvas,
         iconPaint: Paint,
@@ -107,7 +104,6 @@ internal object VirtualKeyboardIcons {
         }
     }
 
-    @JvmStatic
     fun drawBackspaceIcon(
         canvas: Canvas,
         iconPaint: Paint,
@@ -138,7 +134,6 @@ internal object VirtualKeyboardIcons {
         canvas.drawLine(ix - ih, cy + ih, ix + ih, cy - ih, iconPaint)
     }
 
-    @JvmStatic
     fun drawEnterIcon(
         canvas: Canvas,
         iconPaint: Paint,

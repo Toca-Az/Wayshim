@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 /** Style tab (Opacity, Haptics, Colors, Border, Control Style) for [HudPropertyInspectorView]. */
 internal class InspectorStyleTab(
     ctx: Context,
-    private val mHost: HudInspectorUi.Host
+    private val mHost: HudPropertyInspectorView
 ) {
     val view: ScrollView
     private val mOpacitySeekBar = SeekBar(ctx)

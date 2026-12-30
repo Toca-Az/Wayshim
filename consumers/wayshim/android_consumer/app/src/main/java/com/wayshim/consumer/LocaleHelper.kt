@@ -18,16 +18,13 @@ internal object LocaleHelper {
     @JvmField
     val LANGUAGE_VALUES = arrayOf(LANG_SYSTEM, LANG_ZH_CN, LANG_ZH_TW, LANG_EN)
 
-    @JvmStatic
     fun getSavedLanguage(context: Context?): String {
         if (context == null) return LANG_SYSTEM
         return AppSettingsStore.prefs(context).getString(KEY_APP_LANGUAGE, LANG_SYSTEM) ?: LANG_SYSTEM
     }
 
-    @JvmStatic
     fun indexOf(lang: String?): Int = LANGUAGE_VALUES.indexOf(lang).coerceAtLeast(0)
 
-    @JvmStatic
     fun wrap(base: Context): Context {
         val target = when (getSavedLanguage(base)) {
             LANG_ZH_CN -> Locale.SIMPLIFIED_CHINESE

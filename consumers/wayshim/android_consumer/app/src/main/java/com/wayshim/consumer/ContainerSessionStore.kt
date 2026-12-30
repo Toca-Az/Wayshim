@@ -17,7 +17,6 @@ object ContainerSessionStore {
     private val sDisabledContainers: MutableSet<String> =
         Collections.synchronizedSet(LinkedHashSet())
 
-    @JvmStatic
     fun sanitizeContainerId(raw: String?): String {
         if (raw == null) return ""
         val sb = StringBuilder()
@@ -31,10 +30,8 @@ object ContainerSessionStore {
         return if (out == "localhost") "" else out
     }
 
-    @JvmStatic
     fun getContainersRoot(ctx: Context): File = File(ctx.cacheDir, "containers")
 
-    @JvmStatic
     fun ensureContainersRoot(ctx: Context) {
         val root = getContainersRoot(ctx)
         if (!root.exists()) root.mkdirs()
@@ -43,7 +40,6 @@ object ContainerSessionStore {
         root.setExecutable(true, false)
     }
 
-    @JvmStatic
     fun resolveSocketPath(ctx: Context, containerId: String?): String {
         val id = containerId?.trim()?.ifEmpty { null } ?: DEFAULT_CONTAINER_ID
         if (DEFAULT_CONTAINER_ID == id) {
@@ -56,7 +52,6 @@ object ContainerSessionStore {
         return File(File(getContainersRoot(ctx), clean), "wayland-0").absolutePath
     }
 
-    @JvmStatic
     fun extractContainerId(ctx: Context, socketPath: String?): String {
         if (socketPath.isNullOrBlank()) return DEFAULT_CONTAINER_ID
         val prefix = getContainersRoot(ctx).absolutePath + File.separator
@@ -71,17 +66,14 @@ object ContainerSessionStore {
         return DEFAULT_CONTAINER_ID
     }
 
-    @JvmStatic
     fun getActiveContainerId(ctx: Context): String {
         val id = sActiveContainerId?.trim()
         if (!id.isNullOrEmpty()) return id
         return discoverContainers(ctx).firstOrNull { it != DEFAULT_CONTAINER_ID } ?: DEFAULT_CONTAINER_ID
     }
 
-    @JvmStatic
     fun getExplicitActiveContainerId(): String? = sActiveContainerId
 
-    @JvmStatic
     fun setActiveContainerId(ctx: Context, containerId: String?) {
         val trimmed = containerId?.trim()
         if (trimmed.isNullOrEmpty()) {
@@ -97,7 +89,6 @@ object ContainerSessionStore {
         sDisabledContainers.remove(id)
     }
 
-    @JvmStatic
     fun discoverContainers(ctx: Context): List<String> {
         ensureContainersRoot(ctx)
         val sortedNamed = ArrayList<String>()
@@ -119,14 +110,12 @@ object ContainerSessionStore {
         return result
     }
 
-    @JvmStatic
     fun isContainerEnabled(ctx: Context, containerId: String?): Boolean {
         val id = containerId?.trim()?.ifEmpty { null } ?: DEFAULT_CONTAINER_ID
         if (id == sActiveContainerId) return true
         return !sDisabledContainers.contains(id)
     }
 
-    @JvmStatic
     fun setContainerEnabled(ctx: Context, containerId: String?, on: Boolean) {
         val id = containerId?.trim()?.ifEmpty { null } ?: DEFAULT_CONTAINER_ID
         if (on) {
@@ -136,7 +125,6 @@ object ContainerSessionStore {
         }
     }
 
-    @JvmStatic
     fun removeContainer(ctx: Context, containerId: String?) {
         if (containerId == null || DEFAULT_CONTAINER_ID == containerId) return
         sDisabledContainers.add(containerId)
@@ -145,7 +133,6 @@ object ContainerSessionStore {
         }
     }
 
-    @JvmStatic
     fun getEnabledSocketPaths(ctx: Context): List<String> {
         val all = discoverContainers(ctx)
         val seen = LinkedHashSet<String>()

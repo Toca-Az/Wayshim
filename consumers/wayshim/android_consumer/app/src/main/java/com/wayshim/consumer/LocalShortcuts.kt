@@ -31,14 +31,12 @@ internal object LocalShortcuts {
     const val KEY_CLIP_DOWN_SCANCODE = "clip_down_scancode"
     const val KEY_CLIP_DOWN_MODS = "clip_down_mods"
 
-    @JvmStatic
     fun isFnKey(keyCode: Int, scanCode: Int): Boolean =
         keyCode == KeyEvent.KEYCODE_FUNCTION ||
             keyCode == KeyEvent.KEYCODE_F23 ||
             scanCode == 464 ||
             scanCode == 193
 
-    @JvmStatic
     fun modsFromKeyEvent(event: KeyEvent?, fnHeld: Boolean): Int {
         if (event == null) return if (fnHeld) MOD_FN else 0
         var mods = 0
@@ -50,7 +48,6 @@ internal object LocalShortcuts {
         return mods
     }
 
-    @JvmStatic
     fun formatCombo(mods: Int, keyName: String): String {
         if (mods == 0) return keyName
         return buildString {
@@ -63,7 +60,6 @@ internal object LocalShortcuts {
         }
     }
 
-    @JvmStatic
     fun resolveEvdevCode(prefs: SharedPreferences?, keyPref: String, scanPref: String): Int {
         if (prefs == null) return -1
         val scan = prefs.getInt(scanPref, -1)
@@ -76,11 +72,9 @@ internal object LocalShortcuts {
         return -1
     }
 
-    @JvmStatic
     fun resolveMods(prefs: SharedPreferences?, modsPref: String): Int =
         prefs?.getInt(modsPref, 0) ?: 0
 
-    @JvmStatic
     fun resolveImmersiveToggleEvdevCode(prefs: SharedPreferences?): Int {
         if (prefs == null) return -1
         val enabled = prefs.getBoolean(AppSettingsStore.KEY_IMMERSIVE_ENABLED, false) ||
@@ -96,7 +90,6 @@ internal object LocalShortcuts {
         return if (keycode > 0) KeyCodeMapper.getScanCode(keycode) else -1
     }
 
-    @JvmStatic
     fun collectShortcutEvdevCodes(prefs: SharedPreferences?): IntArray {
         if (prefs == null) return IntArray(0)
         return intArrayOf(
@@ -107,7 +100,6 @@ internal object LocalShortcuts {
         ).filter { it > 0 }.distinct().toIntArray()
     }
 
-    @JvmStatic
     fun actionForEvdevCode(prefs: SharedPreferences?, evdevCode: Int): Int {
         if (prefs == null || evdevCode <= 0) return ACTION_NONE
         return when (evdevCode) {
@@ -119,7 +111,6 @@ internal object LocalShortcuts {
         }
     }
 
-    @JvmStatic
     fun matchKeyEvent(prefs: SharedPreferences?, event: KeyEvent?, fnHeld: Boolean): Int {
         if (prefs == null || event == null) return ACTION_NONE
         return when {

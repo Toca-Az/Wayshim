@@ -76,11 +76,9 @@ internal object KeyboardKeyPolicy {
         TargetSpec(107, "End")
     )
 
-    @JvmStatic
     fun defaultPolicyFor(evdevCode: Int): String =
         KNOWN_KEYS.firstOrNull { it.evdevCode == evdevCode }?.defaultMode ?: MODE_DESKTOP
 
-    @JvmStatic
     fun getPolicy(prefs: SharedPreferences?, evdevCode: Int): String {
         if (prefs == null) return defaultPolicyFor(evdevCode)
         val value = prefs.getString(PREF_KEY_PREFIX + evdevCode, null)
@@ -89,19 +87,16 @@ internal object KeyboardKeyPolicy {
         return defaultPolicyFor(evdevCode)
     }
 
-    @JvmStatic
     fun setPolicy(prefs: SharedPreferences?, evdevCode: Int, policy: String?) {
         if (prefs == null || evdevCode <= 0) return
         prefs.edit().putString(PREF_KEY_PREFIX + evdevCode, policy).apply()
     }
 
-    @JvmStatic
     fun parseBindTarget(policy: String?): Int {
         if (policy == null || !policy.startsWith(MODE_BIND_PREFIX)) return -1
         return policy.substring(MODE_BIND_PREFIX.length).trim().toIntOrNull()?.takeIf { it > 0 } ?: -1
     }
 
-    @JvmStatic
     fun customCodes(prefs: SharedPreferences?): MutableList<Int> {
         val result = ArrayList<Int>()
         if (prefs == null) return result
@@ -115,7 +110,6 @@ internal object KeyboardKeyPolicy {
         return result
     }
 
-    @JvmStatic
     fun addCustomCode(prefs: SharedPreferences?, evdevCode: Int) {
         if (prefs == null || evdevCode <= 0) return
         if (KNOWN_KEYS.any { it.evdevCode == evdevCode }) return
@@ -125,7 +119,6 @@ internal object KeyboardKeyPolicy {
         prefs.edit().putString(PREF_CUSTOM_CODES, existing.joinToString(",")).apply()
     }
 
-    @JvmStatic
     fun removeCustomCode(prefs: SharedPreferences?, evdevCode: Int) {
         if (prefs == null || evdevCode <= 0) return
         val existing = customCodes(prefs)
@@ -136,7 +129,6 @@ internal object KeyboardKeyPolicy {
             .apply()
     }
 
-    @JvmStatic
     fun androidPassthroughCodes(prefs: SharedPreferences?): Set<Int> {
         val codes = TreeSet<Int>()
         KNOWN_KEYS.forEach { if (getPolicy(prefs, it.evdevCode) == MODE_ANDROID) codes.add(it.evdevCode) }
@@ -144,7 +136,6 @@ internal object KeyboardKeyPolicy {
         return codes
     }
 
-    @JvmStatic
     fun desktopBindings(prefs: SharedPreferences?): Map<Int, Int> {
         val bindings = LinkedHashMap<Int, Int>()
         KNOWN_KEYS.forEach { spec ->
@@ -158,7 +149,6 @@ internal object KeyboardKeyPolicy {
         return bindings
     }
 
-    @JvmStatic
     fun serializeAndroidKeysArg(codes: Collection<Int>?): String {
         val sorted = codes?.filter { it > 0 }?.toSortedSet() ?: return ""
         if (sorted.isEmpty()) return ""

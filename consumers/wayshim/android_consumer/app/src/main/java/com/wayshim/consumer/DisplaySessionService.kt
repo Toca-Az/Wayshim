@@ -439,7 +439,6 @@ class DisplaySessionService : Service() {
         private const val FG_CHANNEL_ID = "wayshim_session_channel"
         private const val FG_NOTIFICATION_ID = 1001
 
-        @JvmStatic
         fun applySessionConfig(ctx: Context?, store: AppSettingsStore?, handle: Native?, socketPath: String?) {
             if (ctx == null || store == null || handle == null) return
             val topApp = store.isTopAppScheduling()

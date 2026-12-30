@@ -11,7 +11,6 @@ internal object MotionEventFilter {
         fun test(event: MotionEvent, pointerIndex: Int): Boolean
     }
 
-    @JvmStatic
     fun filterPointers(
         source: MotionEvent,
         keepPredicate: PointerPredicate,
@@ -90,7 +89,6 @@ internal object MotionEventFilter {
     }
 
     /** Effective button bitmask, correcting PRESS/RELEASE actions against getButtonState. */
-    @JvmStatic
     fun effectiveButtonState(event: MotionEvent): Int {
         var buttonState = event.buttonState
         when (event.actionMasked) {

@@ -253,7 +253,6 @@ class HudButton {
         @Throws(JSONException::class)
         private fun actionJSON(value: HudAction?): Any = value?.toJSON() ?: JSONObject.NULL
 
-        @JvmStatic
         fun fromJSON(obj: JSONObject?): HudButton? {
             if (obj == null) return null
             val oldAction = obj.optJSONObject("action")
@@ -330,7 +329,6 @@ class HudButton {
             }
         }
 
-        @JvmStatic
         fun withOpacity(argb: Int, opacity: Float): Int {
             val origAlpha = argb ushr 24
             val finalAlpha = Math.round(opacity * origAlpha)

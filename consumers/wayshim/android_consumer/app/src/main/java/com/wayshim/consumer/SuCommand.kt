@@ -34,7 +34,6 @@ internal object SuCommand {
             !unavailable && !timedOut && !truncated && exitCode == 0 && stderr.trim().isEmpty()
     }
 
-    @JvmStatic
     fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 
     /** Production runner: one `su -c` per call. */

@@ -33,15 +33,6 @@ internal object HudInspectorUi {
     const val GROUP_SIZE_MAX_DP = 480
     const val SIZE_MIN_DP = 20
 
-    interface Host {
-        fun activeButton(): HudButton?
-        fun isProgrammaticChange(): Boolean
-        fun notifyModelChanged()
-        fun onPickAction(slot: Int)
-        fun onSliderDragStart()
-        fun onSliderDragEnd()
-    }
-
     fun interface ValueConsumer {
         fun accept(valInt: Int)
     }
@@ -50,15 +41,12 @@ internal object HudInspectorUi {
         fun apply(button: HudButton, color: Int)
     }
 
-    @JvmStatic
     fun dp(ctx: Context, value: Float): Int =
         (value * ctx.resources.displayMetrics.density).roundToInt()
 
-    @JvmStatic
     fun sizeMaxDp(b: HudButton?): Int =
         if (b != null && HudButton.WIDGET_GROUP == b.widgetType) GROUP_SIZE_MAX_DP else SIZE_MAX_DP
 
-    @JvmStatic
     fun createTabScrollView(ctx: Context, content: LinearLayout): ScrollView = ScrollView(ctx).apply {
         isVerticalScrollBarEnabled = true
         isScrollbarFadingEnabled = false
@@ -72,13 +60,11 @@ internal object HudInspectorUi {
         addView(content)
     }
 
-    @JvmStatic
     fun createTabContent(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, 0, dp(ctx, 14f), 0)
     }
 
-    @JvmStatic
     fun createSectionHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
         text = title
         setTextColor(COLOR_TEXT_MUTED)
@@ -87,7 +73,6 @@ internal object HudInspectorUi {
         setPadding(0, dp(ctx, 10f), 0, dp(ctx, 4f))
     }
 
-    @JvmStatic
     fun createBadgeTextView(ctx: Context, defaultText: String): TextView = TextView(ctx).apply {
         text = defaultText
         textSize = 11f
@@ -100,10 +85,9 @@ internal object HudInspectorUi {
         layoutParams = LinearLayout.LayoutParams(dp(ctx, 76f), dp(ctx, 26f))
     }
 
-    @JvmStatic
     fun createSliderRow(
         ctx: Context,
-        host: Host,
+        host: HudPropertyInspectorView,
         label: String,
         bar: SeekBar,
         badge: TextView,
@@ -158,7 +142,6 @@ internal object HudInspectorUi {
         return row
     }
 
-    @JvmStatic
     fun showNumberInputDialog(
         ctx: Context,
         label: String,
@@ -245,7 +228,6 @@ internal object HudInspectorUi {
         dialog.window?.setLayout(dp(ctx, 260f), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    @JvmStatic
     fun createBadgeButton(ctx: Context, label: String): Button =
         EditorialUi.createCompactButton(ctx, label, R.style.EditorialButtonSecondary).apply {
             textSize = 11.5f
@@ -260,10 +242,9 @@ internal object HudInspectorUi {
             }
         }
 
-    @JvmStatic
     fun createColorSwatchRow(
         ctx: Context,
-        host: Host,
+        host: HudPropertyInspectorView,
         colors: IntArray,
         sizeDp: Int,
         marginDp: Int,
@@ -295,13 +276,11 @@ internal object HudInspectorUi {
         return row
     }
 
-    @JvmStatic
     fun syncSliderAndBadge(bar: SeekBar, badge: TextView, value: Int, min: Int, unit: String) {
         bar.progress = value - min
         badge.text = "$value$unit ✎"
     }
 
-    @JvmStatic
     fun formatActionBadge(ctx: Context, a: HudAction?): String {
         if (a == null) return ctx.getString(R.string.hud_none)
         return when (a.type) {

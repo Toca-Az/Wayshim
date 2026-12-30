@@ -35,11 +35,9 @@ internal enum class ImmersiveInputSource(
          * Anything unrecognised — missing, empty, or a value written by a removed
          * legacy source — falls back to [KEYBOARD_AND_POINTER].
          */
-        @JvmStatic
         fun fromPreference(value: String?): ImmersiveInputSource =
             entries.firstOrNull { it.preferenceValue == value } ?: KEYBOARD_AND_POINTER
 
-        @JvmStatic
         fun read(preferences: SharedPreferences?): ImmersiveInputSource =
             fromPreference(preferences?.getString(KEY_PREFERENCE, null))
     }

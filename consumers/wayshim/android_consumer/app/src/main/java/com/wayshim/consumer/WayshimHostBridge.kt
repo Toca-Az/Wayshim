@@ -72,7 +72,6 @@ internal object WayshimHostBridge {
         fun accept(offset: Int, count: Int, withFrame: Boolean)
     }
 
-    @JvmStatic
     fun forEachTouchBatchChunk(count: Int, withFrame: Boolean, consumer: TouchBatchChunkConsumer) {
         if (count <= 0) return
         var offset = 0
@@ -164,7 +163,6 @@ internal object WayshimHostBridge {
         }
     }
 
-    @JvmStatic
     fun writeSurface(data: Parcel, surface: Surface?) {
         if (surface != null) {
             data.writeInt(1)
@@ -174,11 +172,9 @@ internal object WayshimHostBridge {
         }
     }
 
-    @JvmStatic
     fun readSurface(data: Parcel): Surface? =
         if (data.readInt() == 0) null else Surface.CREATOR.createFromParcel(data)
 
-    @JvmStatic
     fun writeSurfaceControl(data: Parcel, sc: SurfaceControl?) {
         if (sc != null) {
             data.writeInt(1)
@@ -188,7 +184,6 @@ internal object WayshimHostBridge {
         }
     }
 
-    @JvmStatic
     fun readSurfaceControl(data: Parcel): SurfaceControl? =
         if (data.readInt() == 0) null else SurfaceControl.CREATOR.createFromParcel(data)
 }

@@ -103,7 +103,6 @@ class HudLayoutProfile {
     }
 
     companion object {
-        @JvmStatic
         fun createDefaultPortraitLayout(): HudLayout = HudLayout().apply {
             dockEnabled = false
             floatingButtons.add(HudButton().apply {
@@ -160,7 +159,6 @@ class HudLayoutProfile {
             })
         }
 
-        @JvmStatic
         fun createSteamDeckLayout(): HudLayout = HudLayout().apply {
             dockEnabled = false
             floatingButtons.add(HudButton().apply {
@@ -218,7 +216,6 @@ class HudLayoutProfile {
             })
         }
 
-        @JvmStatic
         fun fromJSON(jsonStr: String?): HudLayoutProfile {
             if (jsonStr.isNullOrBlank()) return HudLayoutProfile()
             return try {

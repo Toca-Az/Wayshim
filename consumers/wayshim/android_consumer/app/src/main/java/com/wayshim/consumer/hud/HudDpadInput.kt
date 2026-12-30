@@ -45,7 +45,6 @@ class HudDpadInput(private val sender: Sender) {
     }
 
     companion object {
-        @JvmStatic
         fun isHeldAction(action: HudAction): Boolean =
             action.type == HudAction.TYPE_KEY ||
                 action.type == HudAction.TYPE_MODIFIER ||

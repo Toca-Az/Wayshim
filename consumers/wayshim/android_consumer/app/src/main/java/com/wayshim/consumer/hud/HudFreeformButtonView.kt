@@ -20,13 +20,8 @@ import kotlin.math.roundToInt
 class HudFreeformButtonView(
     context: Context,
     val model: HudButton,
-    private val mListener: ButtonActionListener?
+    private val mOverlay: HudOverlayView?
 ) : View(context) {
-    interface ButtonActionListener {
-        fun onButtonPress(button: HudButton, isDown: Boolean)
-        fun onPopupTrigger(button: HudButton)
-        fun onButtonLongPress(button: HudButton) {}
-    }
 
     private val mPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -50,7 +45,7 @@ class HudFreeformButtonView(
     private val mRepeatHandler = Handler(Looper.getMainLooper())
     private val mRepeatTick = object : Runnable {
         override fun run() {
-            if (!mIsPressed || mListener == null) return
+            if (!mIsPressed || mOverlay == null) return
             mPress.repeat { sendPrimaryTap() }
             mRepeatHandler.postDelayed(this, REPEAT_INTERVAL_MS)
         }
@@ -62,7 +57,7 @@ class HudFreeformButtonView(
         mPress.cancel()
         stopRepeat()
         if (model.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        mListener?.onButtonLongPress(model)
+        mOverlay?.onButtonLongPress(model)
     }
 
     fun setInEditMode(editMode: Boolean) {
@@ -71,7 +66,7 @@ class HudFreeformButtonView(
     }
 
     private fun sendPrimaryTap() {
-        val l = mListener ?: return
+        val l = mOverlay ?: return
         l.onButtonPress(model, true)
         l.onButtonPress(model, false)
     }
@@ -198,7 +193,7 @@ class HudFreeformButtonView(
                     mPress.cancel()
                     if (model.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     invalidate()
-                    mListener?.onPopupTrigger(model)
+                    mOverlay?.onPopupTrigger(model)
                 }
                 return true
             }
@@ -229,7 +224,6 @@ class HudFreeformButtonView(
         private const val REPEAT_INITIAL_DELAY_MS = 320L
         private const val REPEAT_INTERVAL_MS = 60L
 
-        @JvmStatic
         fun computeRadii(shape: Int, r: Float, outRadii: FloatArray) {
             outRadii.fill(0f)
             when (shape) {

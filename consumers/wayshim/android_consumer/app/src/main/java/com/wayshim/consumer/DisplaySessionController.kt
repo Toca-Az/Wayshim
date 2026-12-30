@@ -19,23 +19,11 @@ import java.io.File
  * and resolution/DPI/refresh-rate synchronization.
  */
 class DisplaySessionController(
-    private val host: Host,
+    private val activity: MainActivity,
     private val viewport: DisplayViewport,
     private val store: AppSettingsStore,
     private val handler: Handler
 ) {
-    interface Host {
-        fun getActivity(): Activity
-        fun isSecondaryWindow(): Boolean
-        fun isDisplayFailed(): Boolean
-        fun onDisplayRotationNeeded()
-        fun onBeforeReconnect()
-        fun onAfterReconnect()
-        fun onTouchpadBoundsUpdate()
-        fun onWindowRegistrationNeeded()
-        fun onNativeSessionStarted(nativeHandle: Native) {}
-        fun onNativeSessionStopped(nativeHandle: Native) {}
-    }
 
     private var sessionService: DisplaySessionService? = null
     private var sessionBound = false
@@ -66,14 +54,14 @@ class DisplaySessionController(
             return@Runnable
         }
         val handle = native
-        if (!host.isSecondaryWindow() || handle == null || !svc.isSessionCurrent(boundSocketPath, handle)) {
+        if (activity !is SecondaryActivity || handle == null || !svc.isSessionCurrent(boundSocketPath, handle)) {
             switchSessionIfNeeded()
         }
     }
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val act = host.getActivity()
+            val act = activity
             if (act.isFinishing || act.isDestroyed) return
             val svc = (service as DisplaySessionService.LocalBinder).getService().also {
                 sessionService = it
@@ -94,7 +82,7 @@ class DisplaySessionController(
     }
 
     fun bind() {
-        val act = host.getActivity()
+        val act = activity
         val sessionIntent = Intent(act, DisplaySessionService::class.java)
         act.startForegroundService(sessionIntent)
         sessionBound = act.bindService(sessionIntent, serviceConnection, Context.BIND_AUTO_CREATE)
@@ -114,7 +102,7 @@ class DisplaySessionController(
         clearBoundSession()
         sessionService?.removeSessionStateListener(sessionStateListener)
         if (sessionBound) {
-            host.getActivity().unbindService(serviceConnection)
+            activity.unbindService(serviceConnection)
             sessionBound = false
         }
         sessionService = null
@@ -122,7 +110,7 @@ class DisplaySessionController(
 
     fun applyConnectionConfig() {
         val handle = native ?: return
-        DisplaySessionService.applySessionConfig(host.getActivity(), store, handle, resolveSocketPath())
+        DisplaySessionService.applySessionConfig(activity, store, handle, resolveSocketPath())
         customScreenWidth = store.getCustomWidth()
         customScreenHeight = store.getCustomHeight()
         autoStretch = store.isAutoStretch()
@@ -157,8 +145,8 @@ class DisplaySessionController(
     fun resolveSocketPath(): String {
         val sock = socketOverride?.trim()
         if (!sock.isNullOrEmpty()) return sock
-        val act = host.getActivity()
-        if (host.isSecondaryWindow()) {
+        val act = activity
+        if (activity is SecondaryActivity) {
             return File(act.cacheDir, "wayland-wayshim-1").absolutePath
         }
         sessionService?.getLatestConnectedSocketPath()?.let { return it }
@@ -166,13 +154,13 @@ class DisplaySessionController(
     }
 
     fun applyContainerIntent(intent: Intent?): Boolean {
-        if (intent == null || host.isSecondaryWindow()) return false
+        if (intent == null || activity is SecondaryActivity) return false
         val sock = intent.getStringExtra(MainActivity.EXTRA_SOCKET_PATH)
         if (!sock.isNullOrBlank()) return false
         val cid = intent.getStringExtra(MainActivity.EXTRA_CONTAINER_ID)?.trim()
         if (cid.isNullOrEmpty()) return false
         socketOverride = null
-        val act = host.getActivity()
+        val act = activity
         ContainerSessionStore.setActiveContainerId(act, cid)
         sessionService?.promoteSession(ContainerSessionStore.resolveSocketPath(act, cid))
         return true
@@ -184,7 +172,7 @@ class DisplaySessionController(
         val currentHandle = native
         val currentSock = boundSocketPath
         val staleHandle = currentHandle == null || currentSock == null || !svc.isSessionCurrent(currentSock, currentHandle)
-        if (!staleHandle && host.isSecondaryWindow()) return
+        if (!staleHandle && activity is SecondaryActivity) return
         if (!staleHandle && !socketOverride.isNullOrBlank()) return
         val desiredSocket = resolveSocketPath()
         if (!staleHandle && currentSock == desiredSocket) return
@@ -213,23 +201,23 @@ class DisplaySessionController(
             val vh = viewport.viewHeight
             if (vw > 0 && vh > 0) newEntry.nativeHandle.setScreenSize(vw, vh)
             startNative(surface)
-            if (host.getActivity().hasWindowFocus()) {
+            if (activity.hasWindowFocus()) {
                 newEntry.nativeHandle.setFocused(true)
                 newEntry.clipboard.pushClipboard()
             }
         }
-        host.onWindowRegistrationNeeded()
+        activity.registerWindow()
     }
 
     fun startNative(surface: Surface?) {
         val handle = native ?: return
-        if (host.isDisplayFailed()) return
+        if (activity.displayFailed) return
         val vw = viewport.viewWidth
         val vh = viewport.viewHeight
         if (vw > 0 && vh > 0) handle.setScreenSize(vw, vh)
         val sv = viewport.surfaceView
         val sc = sv?.surfaceControl?.takeIf { it.isValid }
-        val act = host.getActivity()
+        val act = activity
         val activityTarget = (act as? Native.ActivityCallbacks)?.let { target ->
             object : Native.ActivityCallbacks {
                 override fun onClientDisconnected() {
@@ -259,7 +247,7 @@ class DisplaySessionController(
         connectedWidth = vw
         connectedHeight = vh
         lastReconnectTimeMs = SystemClock.uptimeMillis()
-        host.onNativeSessionStarted(handle)
+        activity.onNativeSessionStarted(handle)
     }
 
     fun cancelPendingReconnect() {
@@ -279,7 +267,7 @@ class DisplaySessionController(
     fun stopDisplaySession() {
         cancelPendingReconnect()
         native?.let {
-            host.onNativeSessionStopped(it)
+            activity.onNativeSessionStopped(it)
             it.stop()
         }
         connectedWidth = 0
@@ -287,7 +275,7 @@ class DisplaySessionController(
     }
 
     fun scheduleReconnect(holder: SurfaceHolder) {
-        if (host.isDisplayFailed() || native == null) return
+        if (activity.displayFailed || native == null) return
         val surface = holder.surface
         if (surface == null || !surface.isValid) return
         cancelPendingReconnect()
@@ -304,7 +292,7 @@ class DisplaySessionController(
     }
 
     fun reconnectNow(surface: Surface?) {
-        if (host.isDisplayFailed() || !viewport.isSurfaceReady ||
+        if (activity.displayFailed || !viewport.isSurfaceReady ||
             native == null || surface == null || !surface.isValid
         ) return
         val now = SystemClock.uptimeMillis()
@@ -312,14 +300,14 @@ class DisplaySessionController(
             now - lastReconnectTimeMs < RECONNECT_COOLDOWN_MS
         ) return
 
-        host.onDisplayRotationNeeded()
-        host.onBeforeReconnect()
+        activity.updateDisplayRotation()
+        activity.onBeforeReconnect()
         connectedWidth = 0
         connectedHeight = 0
         applyConnectionConfig()
         startNative(surface)
         pushRefreshRate()
-        host.onAfterReconnect()
+        activity.onAfterReconnect()
     }
 
     fun syncScreenSizeToSurface() {
@@ -332,18 +320,18 @@ class DisplaySessionController(
         ) return
         viewport.setViewSize(width, height)
         native?.setScreenSize(width, height)
-        host.onDisplayRotationNeeded()
-        host.onTouchpadBoundsUpdate()
+        activity.updateDisplayRotation()
+        activity.inputBridge.updateTouchpadBounds(null)
         scheduleReconnect(sv.holder)
     }
 
     fun pushRefreshRate() {
-        val d = host.getActivity().display ?: return
+        val d = activity.display ?: return
         native?.setRefreshRate(d.refreshRate)
     }
 
     fun syncOplusRefreshRatePolicy(immersiveActive: Boolean, resumed: Boolean, hasFocus: Boolean) {
-        val act = host.getActivity()
+        val act = activity
         val want = immersiveActive && resumed && hasFocus && store.isOplusRefreshRateLockEnabled()
         if (want) {
             OplusRefreshRateLease.acquire(act)
@@ -355,7 +343,7 @@ class DisplaySessionController(
     }
 
     private fun setPreferredMaxRefreshRate(enable: Boolean) {
-        val act = host.getActivity()
+        val act = activity
         val window = act.window ?: return
         val lp = window.attributes
         var targetModeId = 0

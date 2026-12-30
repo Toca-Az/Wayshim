@@ -778,7 +778,6 @@ class SettingsActivity : Activity() {
         private const val REQ_EXPORT_HUD_LAYOUT = 2002
         private const val REQ_IMPORT_HUD_LAYOUT = 2003
 
-        @JvmStatic
         fun showKeepaliveGuideDialog(activity: Activity?, onDone: (() -> Unit)?) {
             if (activity == null || activity.isFinishing || activity.isDestroyed) return
             val pm = activity.getSystemService(PowerManager::class.java)

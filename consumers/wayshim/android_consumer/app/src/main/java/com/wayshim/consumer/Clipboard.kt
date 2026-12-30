@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets
 class Clipboard internal constructor(
     private val context: Context,
     private val mNative: Native
-) : Native.ClipboardCallbacks {
+) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lock = Any()
     private var mLastSentClip: String? = null
@@ -22,7 +22,7 @@ class Clipboard internal constructor(
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { pushClipboard() }
 
-    override fun nativeSetClipboardUtf8(utf8: ByteArray?) {
+    fun nativeSetClipboardUtf8(utf8: ByteArray?) {
         if (utf8 == null) return
         nativeSetClipboardText(String(utf8, StandardCharsets.UTF_8))
     }
@@ -40,7 +40,7 @@ class Clipboard internal constructor(
         }
     }
 
-    override fun nativeClipListening(enable: Boolean) {
+    fun nativeClipListening(enable: Boolean) {
         mainHandler.post {
             val cm = context.getSystemService(ClipboardManager::class.java) ?: return@post
             if (enable) {
@@ -95,7 +95,6 @@ class Clipboard internal constructor(
     }
 
     companion object {
-        @JvmStatic
         fun pushWithFeedback(uiContext: Context, clipboard: Clipboard?) {
             if (clipboard != null && clipboard.forcePushClipboard()) {
                 EditorialUi.showToast(uiContext, R.string.hud_clip_pushed)
@@ -104,7 +103,6 @@ class Clipboard internal constructor(
             }
         }
 
-        @JvmStatic
         fun pullWithFeedback(uiContext: Context, clipboard: Clipboard?) {
             if (clipboard != null && clipboard.applyRemoteClipboard()) {
                 EditorialUi.showToast(uiContext, R.string.hud_clip_pulled)

@@ -80,7 +80,6 @@ object HudVectorIcons {
         else -> 0
     }
 
-    @JvmStatic
     fun drawIcon(ctx: Context, canvas: Canvas, iconId: String?, cx: Float, cy: Float, size: Float, paint: Paint) {
         if (iconId.isNullOrEmpty() || ICON_NONE == iconId) return
         val resId = drawableResFor(iconId)

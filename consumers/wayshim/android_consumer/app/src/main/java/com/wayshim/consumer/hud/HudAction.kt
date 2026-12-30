@@ -56,44 +56,37 @@ class HudAction {
         const val TYPE_TEXT = "text"
         const val TYPE_SYSTEM = "system"
 
-        @JvmStatic
         fun key(evdevCode: Int): HudAction = HudAction().apply {
             type = TYPE_KEY
             code = evdevCode
         }
 
-        @JvmStatic
         fun modifier(evdevCode: Int): HudAction = HudAction().apply {
             type = TYPE_MODIFIER
             code = evdevCode
         }
 
-        @JvmStatic
         fun combo(vararg evdevCodes: Int): HudAction = HudAction().apply {
             type = TYPE_COMBO
             for (c in evdevCodes) comboKeys.add(c)
         }
 
-        @JvmStatic
         fun text(text: String): HudAction = HudAction().apply {
             type = TYPE_TEXT
             this.text = text
         }
 
-        @JvmStatic
         fun system(command: String): HudAction = HudAction().apply {
             type = TYPE_SYSTEM
             systemCommand = command
         }
 
-        @JvmStatic
         internal fun isRemovedDeckCommand(obj: JSONObject?): Boolean {
             if (obj == null || TYPE_SYSTEM != obj.optString("type")) return false
             val command = obj.optString("command")
             return command == "toggle_steam_deck" || command == "exit_steam_deck"
         }
 
-        @JvmStatic
         fun fromJSON(obj: JSONObject?): HudAction {
             if (obj == null) return key(0)
             // Old profiles can still contain the removed mode in any action slot.
@@ -112,7 +105,6 @@ class HudAction {
             }
         }
 
-        @JvmStatic
         fun sendComboKeys(scheduler: View?, comboKeys: List<Int>?, sink: KeySink?) {
             if (scheduler == null || sink == null || comboKeys.isNullOrEmpty()) return
             for (k in comboKeys) sink.sendKey(true, k)
@@ -121,7 +113,6 @@ class HudAction {
             }, 50)
         }
 
-        @JvmStatic
         fun sendMouseClick(scheduler: View?, buttonCode: Int, sink: MouseSink?) {
             if (scheduler == null || sink == null) return
             sink.sendButton(buttonCode, true)

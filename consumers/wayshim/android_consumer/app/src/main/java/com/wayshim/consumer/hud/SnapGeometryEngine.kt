@@ -12,18 +12,13 @@ class SnapGeometryEngine(density: Float) {
         @JvmField var snappedY: Float = 0f
         @JvmField var hasSnapX: Boolean = false
         @JvmField var hasSnapY: Boolean = false
-        @JvmField val verticalGuidelines: MutableList<Float> = ArrayList()
-        @JvmField val horizontalGuidelines: MutableList<Float> = ArrayList()
+        @JvmField val verticalGuidelines: MutableList<Float> = ArrayList(1)
+        @JvmField val horizontalGuidelines: MutableList<Float> = ArrayList(1)
     }
-
-    private class SnapCandidate(
-        val targetCoord: Float,
-        val guideCoord: Float,
-        val distance: Float
-    )
 
     private val snapThresholdPx = 6f * density
     private val gapPx = 4f * density
+    private val result = SnapResult()
 
     fun computeSnap(
         candidate: RectF,
@@ -38,60 +33,79 @@ class SnapGeometryEngine(density: Float) {
         val h = candidate.height()
         val effectiveMaxY = if (dockTopBoundary > 0) dockTopBoundary - h else screenHeight - h
 
-        val candidatesX = ArrayList<SnapCandidate>()
-        val candidatesY = ArrayList<SnapCandidate>()
+        var bestXDist = snapThresholdPx
+        var bestXTarget = 0f
+        var bestXGuide = 0f
+        var hasBestX = false
 
-        fun addX(target: Float, guide: Float, dist: Float) {
-            if (dist < snapThresholdPx) candidatesX.add(SnapCandidate(target, guide, dist))
+        var bestYDist = snapThresholdPx
+        var bestYTarget = 0f
+        var bestYGuide = 0f
+        var hasBestY = false
+
+        fun tryX(target: Float, guide: Float, dist: Float) {
+            if (dist < bestXDist) {
+                bestXDist = dist
+                bestXTarget = target
+                bestXGuide = guide
+                hasBestX = true
+            }
         }
 
-        fun addY(target: Float, guide: Float, dist: Float) {
-            if (dist < snapThresholdPx) candidatesY.add(SnapCandidate(target, guide, dist))
+        fun tryY(target: Float, guide: Float, dist: Float) {
+            if (dist < bestYDist) {
+                bestYDist = dist
+                bestYTarget = target
+                bestYGuide = guide
+                hasBestY = true
+            }
         }
 
-        // Screen alignment targets
-        addX(0f, 0f, abs(x))
-        addX(screenWidth - w, screenWidth, abs(x + w - screenWidth))
+        tryX(0f, 0f, abs(x))
+        tryX(screenWidth - w, screenWidth, abs(x + w - screenWidth))
         val screenMidX = screenWidth * 0.5f
-        addX(screenMidX - w * 0.5f, screenMidX, abs((x + w * 0.5f) - screenMidX))
+        tryX(screenMidX - w * 0.5f, screenMidX, abs((x + w * 0.5f) - screenMidX))
 
-        addY(0f, 0f, abs(y))
-        addY(effectiveMaxY, effectiveMaxY + h, abs(y - effectiveMaxY))
+        tryY(0f, 0f, abs(y))
+        tryY(effectiveMaxY, effectiveMaxY + h, abs(y - effectiveMaxY))
         val screenMidY = screenHeight * 0.5f
-        addY(screenMidY - h * 0.5f, screenMidY, abs((y + h * 0.5f) - screenMidY))
+        tryY(screenMidY - h * 0.5f, screenMidY, abs((y + h * 0.5f) - screenMidY))
 
-        // Sibling alignment targets
-        siblings?.forEach { s ->
-            addX(s.left, s.left, abs(x - s.left))
-            addX(s.right - w, s.right, abs((x + w) - s.right))
-            addX(s.centerX() - w * 0.5f, s.centerX(), abs((x + w * 0.5f) - s.centerX()))
-            addX(s.right, s.right, abs(x - s.right))
-            addX(s.right + gapPx, s.right, abs(x - (s.right + gapPx)))
-            addX(s.left - w, s.left, abs((x + w) - s.left))
-            addX(s.left - gapPx - w, s.left, abs((x + w) - (s.left - gapPx)))
+        if (siblings != null) {
+            for (i in 0 until siblings.size) {
+                val s = siblings[i]
+                val sCx = s.centerX()
+                val sCy = s.centerY()
+                tryX(s.left, s.left, abs(x - s.left))
+                tryX(s.right - w, s.right, abs((x + w) - s.right))
+                tryX(sCx - w * 0.5f, sCx, abs((x + w * 0.5f) - sCx))
+                tryX(s.right, s.right, abs(x - s.right))
+                tryX(s.right + gapPx, s.right, abs(x - (s.right + gapPx)))
+                tryX(s.left - w, s.left, abs((x + w) - s.left))
+                tryX(s.left - gapPx - w, s.left, abs((x + w) - (s.left - gapPx)))
 
-            addY(s.top, s.top, abs(y - s.top))
-            addY(s.bottom - h, s.bottom, abs((y + h) - s.bottom))
-            addY(s.centerY() - h * 0.5f, s.centerY(), abs((y + h * 0.5f) - s.centerY()))
-            addY(s.bottom, s.bottom, abs(y - s.bottom))
-            addY(s.bottom + gapPx, s.bottom, abs(y - (s.bottom + gapPx)))
-            addY(s.top - h, s.top, abs((y + h) - s.top))
-            addY(s.top - gapPx - h, s.top, abs((y + h) - (s.top - gapPx)))
+                tryY(s.top, s.top, abs(y - s.top))
+                tryY(s.bottom - h, s.bottom, abs((y + h) - s.bottom))
+                tryY(sCy - h * 0.5f, sCy, abs((y + h * 0.5f) - sCy))
+                tryY(s.bottom, s.bottom, abs(y - s.bottom))
+                tryY(s.bottom + gapPx, s.bottom, abs(y - (s.bottom + gapPx)))
+                tryY(s.top - h, s.top, abs((y + h) - s.top))
+                tryY(s.top - gapPx - h, s.top, abs((y + h) - (s.top - gapPx)))
+            }
         }
 
-        val bestX = candidatesX.minByOrNull { it.distance }
-        val bestY = candidatesY.minByOrNull { it.distance }
-
-        val res = SnapResult()
-        if (bestX != null) {
-            x = bestX.targetCoord
-            res.verticalGuidelines.add(bestX.guideCoord)
-            res.hasSnapX = true
+        val res = result
+        res.verticalGuidelines.clear()
+        res.horizontalGuidelines.clear()
+        res.hasSnapX = hasBestX
+        res.hasSnapY = hasBestY
+        if (hasBestX) {
+            x = bestXTarget
+            res.verticalGuidelines.add(bestXGuide)
         }
-        if (bestY != null) {
-            y = bestY.targetCoord
-            res.horizontalGuidelines.add(bestY.guideCoord)
-            res.hasSnapY = true
+        if (hasBestY) {
+            y = bestYTarget
+            res.horizontalGuidelines.add(bestYGuide)
         }
 
         res.snappedX = x.coerceIn(0f, maxOf(0f, screenWidth - w))

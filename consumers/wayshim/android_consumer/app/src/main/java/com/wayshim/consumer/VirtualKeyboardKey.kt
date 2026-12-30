@@ -53,7 +53,6 @@ internal class VirtualKeyboardKey(
     @JvmField var isActionKey = false
 
     companion object {
-        @JvmStatic
         fun buildStandardKeys(out: MutableList<VirtualKeyboardKey>) {
             out.clear()
             for (r in KeyboardKeySpecs.STANDARD_ROWS.indices) {
@@ -75,7 +74,6 @@ internal class VirtualKeyboardKey(
             }
         }
 
-        @JvmStatic
         fun buildArcKeys(out: MutableList<VirtualKeyboardKey>, symbolLayer: Int, rightHanded: Boolean) {
             out.clear()
             addArcKeysSide(out, KeyboardKeySpecs.splitArcRows(symbolLayer, rightHanded, false), false, symbolLayer)
@@ -136,7 +134,6 @@ internal class VirtualKeyboardKey(
             }
         }
 
-        @JvmStatic
         fun buildTopWings(ctx: Context, out: MutableList<VirtualKeyboardKey>) {
             out.clear()
             val leftDefLabels = arrayOf("ESC", "TAB", "CTRL", "ALT", "SHIFT", "SUPER")

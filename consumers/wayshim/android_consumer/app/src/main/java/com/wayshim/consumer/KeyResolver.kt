@@ -19,7 +19,6 @@ internal object KeyResolver {
      *                            keeps its own meaning
      * @return the evdev code, or -1 when this key has none
      */
-    @JvmStatic
     fun resolveEvdevCode(keyCode: Int, scanCode: Int, convertBackToEscape: Boolean): Int {
         if (convertBackToEscape && (keyCode == KeyEvent.KEYCODE_BACK || scanCode == EVDEV_BROWSER_BACK)) {
             val esc = KeyCodeMapper.getScanCode(KeyEvent.KEYCODE_ESCAPE)
@@ -36,7 +35,6 @@ internal object KeyResolver {
     }
 
     /** Keys whose vendor scan code is less trustworthy than their mapping. */
-    @JvmStatic
     fun shouldPreferMappedKey(keyCode: Int): Boolean =
         keyCode == KeyEvent.KEYCODE_META_LEFT ||
             keyCode == KeyEvent.KEYCODE_META_RIGHT ||

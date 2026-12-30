@@ -32,15 +32,6 @@ class VirtualKeyboardView(context: Context) : View(context) {
         fun onDismiss()
     }
 
-    interface OnKeyEventListener {
-        fun onKeyDown(scanCode: Int)
-        fun onKeyUp(scanCode: Int)
-        fun onTextInput(text: String)
-        fun onScroll(dy: Float)
-        fun onClipboardPush() {}
-        fun onClipboardPull() {}
-    }
-
     private var leftShiftOn = false
     private var leftCtrlOn = false
     private var leftAltOn = false
@@ -87,7 +78,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
 
     private var screenWidth = 0
     private var screenHeight = 0
-    private var listener: OnKeyEventListener? = null
+    private var keyTarget: MainActivityOverlayHelper? = null
 
     var isSplitArcMode: Boolean = false
         private set
@@ -99,6 +90,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
     private var mWingRepeatRunnable: Runnable? = null
 
     private val mRenderer = VirtualKeyboardRenderer()
+    private val mComboMods = ArrayList<VirtualKeyboardKey>(8)
     private var keyHeight = 0
     private val padding = 4
 
@@ -115,33 +107,25 @@ class VirtualKeyboardView(context: Context) : View(context) {
         mDismissListener = l
     }
 
-    fun setOnKeyEventListener(l: OnKeyEventListener?) {
-        listener = l
+    internal fun setKeyTarget(target: MainActivityOverlayHelper?) {
+        keyTarget = target
     }
 
     fun updateScreenSize() {
-        try {
-            val pp = parent
-            if (pp is View) {
-                val pw = pp.width
-                val ph = pp.height
-                if (pw > 0 && ph > 0) {
-                    screenWidth = pw
-                    screenHeight = ph
-                    checkOrientationMode()
-                    return
-                }
-            }
-            resources?.let { res ->
-                screenWidth = res.displayMetrics.widthPixels
-                screenHeight = res.displayMetrics.heightPixels
+        val pp = parent
+        if (pp is View) {
+            val pw = pp.width
+            val ph = pp.height
+            if (pw > 0 && ph > 0) {
+                screenWidth = pw
+                screenHeight = ph
                 checkOrientationMode()
+                return
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "updateScreenSize error", e)
-            screenWidth = 1920
-            screenHeight = 1080
         }
+        screenWidth = resources.displayMetrics.widthPixels
+        screenHeight = resources.displayMetrics.heightPixels
+        checkOrientationMode()
     }
 
     private fun prefs(): SharedPreferences = AppSettingsStore.prefs(context)
@@ -269,43 +253,31 @@ class VirtualKeyboardView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        try {
-            var p = parent
-            while (p is ViewGroup) {
-                p.clipChildren = false
-                p.clipToPadding = false
-                p = p.parent
-            }
-            (rootView as? ViewGroup)?.let {
-                it.clipChildren = false
-                it.clipToPadding = false
-            }
-            bringToFront()
-        } catch (e: Exception) {
-            Log.e(TAG, "onAttachedToWindow error", e)
+        var p = parent
+        while (p is ViewGroup) {
+            p.clipChildren = false
+            p.clipToPadding = false
+            p = p.parent
         }
+        (rootView as? ViewGroup)?.let {
+            it.clipChildren = false
+            it.clipToPadding = false
+        }
+        bringToFront()
     }
 
     override fun setVisibility(visibility: Int) {
-        try {
-            super.setVisibility(visibility)
-            if (visibility == VISIBLE) {
-                checkOrientationMode()
-                post {
-                    try {
-                        setInitialPosition()
-                        applySymbolLayer()
-                    } catch (e: Exception) {
-                        Log.e(TAG, "setVisibility VISIBLE init error", e)
-                    }
-                }
-            } else if (visibility == GONE) {
-                resetAllKeyStates()
+        super.setVisibility(visibility)
+        if (visibility == VISIBLE) {
+            checkOrientationMode()
+            post {
+                setInitialPosition()
                 applySymbolLayer()
-                invalidate()
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "setVisibility error", e)
+        } else if (visibility == GONE) {
+            resetAllKeyStates()
+            applySymbolLayer()
+            invalidate()
         }
     }
 
@@ -337,41 +309,32 @@ class VirtualKeyboardView(context: Context) : View(context) {
     private fun initTopWings() = VirtualKeyboardKey.buildTopWings(context, mWingKeys)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        try {
-            updateScreenSize()
-            if (isSplitArcMode) {
-                val pw = MeasureSpec.getSize(widthMeasureSpec).let { if (it <= 0) screenWidth else it }
-                val ph = MeasureSpec.getSize(heightMeasureSpec).let { if (it <= 0) screenHeight else it }
-                setMeasuredDimension(pw, ph)
-                return
-            }
-            var desiredWidth = maxOf(400, (screenWidth * 0.45f).toInt())
-            val maxWidth = MeasureSpec.getSize(widthMeasureSpec)
-            if (maxWidth > 0 && desiredWidth > maxWidth) desiredWidth = maxWidth
-            val rowCount = KeyboardKeySpecs.STANDARD_ROWS.size
-            val keyH = dpToPx(32f)
-            var totalHeight = dragHandleHeight + padding + rowCount * (keyH + padding) + padding
-            if (totalHeight <= 0) totalHeight = 350
-            setMeasuredDimension(desiredWidth, totalHeight)
-        } catch (e: Exception) {
-            Log.e(TAG, "onMeasure error", e)
-            setMeasuredDimension(600, 350)
+        updateScreenSize()
+        if (isSplitArcMode) {
+            val pw = MeasureSpec.getSize(widthMeasureSpec).let { if (it <= 0) screenWidth else it }
+            val ph = MeasureSpec.getSize(heightMeasureSpec).let { if (it <= 0) screenHeight else it }
+            setMeasuredDimension(pw, ph)
+            return
         }
+        var desiredWidth = maxOf(400, (screenWidth * 0.45f).toInt())
+        val maxWidth = MeasureSpec.getSize(widthMeasureSpec)
+        if (maxWidth > 0 && desiredWidth > maxWidth) desiredWidth = maxWidth
+        val rowCount = KeyboardKeySpecs.STANDARD_ROWS.size
+        val keyH = dpToPx(32f)
+        var totalHeight = dragHandleHeight + padding + rowCount * (keyH + padding) + padding
+        if (totalHeight <= 0) totalHeight = 350
+        setMeasuredDimension(desiredWidth, totalHeight)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         updateScreenSize()
-        try {
-            rotation = 0f
-            if (isSplitArcMode) {
-                layoutSplitArc(w, h)
-            } else {
-                keyHeight = VirtualKeyboardLayoutHelper.layoutPortraitKeys(w, h, dragHandleHeight, padding, keys)
-                post { setInitialPosition() }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "onSizeChanged error", e)
+        rotation = 0f
+        if (isSplitArcMode) {
+            layoutSplitArc(w, h)
+        } else {
+            keyHeight = VirtualKeyboardLayoutHelper.layoutPortraitKeys(w, h, dragHandleHeight, padding, keys)
+            post { setInitialPosition() }
         }
     }
 
@@ -399,31 +362,27 @@ class VirtualKeyboardView(context: Context) : View(context) {
             bringToFront()
             return
         }
-        try {
-            if (width == 0 || height == 0) {
-                post { setInitialPosition() }
-                return
-            }
-            val w = width
-            val h = height
-            val pp = parent as? View
-            val pw = pp?.width ?: 0
-            val ph = pp?.height ?: 0
-            if (pw <= 0 || ph <= 0) {
-                post { setInitialPosition() }
-                return
-            }
-            val p = prefs()
-            val savedX = p.getFloat("keyboard_pos_x_pct", -1f)
-            val savedY = p.getFloat("keyboard_pos_y_pct", -1f)
-            val x = if (savedX >= 0f && savedY >= 0f) savedX * pw - w * 0.5f else (pw - w) / 2f
-            val y = if (savedX >= 0f && savedY >= 0f) savedY * ph - h * 0.5f else (ph - h - dpToPx(50f)).toFloat()
-            translationX = x.coerceIn(0f, (pw - w).toFloat())
-            translationY = y.coerceIn(0f, (ph - h).toFloat())
-            bringToFront()
-        } catch (e: Exception) {
-            Log.e(TAG, "setInitialPosition error", e)
+        if (width == 0 || height == 0) {
+            post { setInitialPosition() }
+            return
         }
+        val w = width
+        val h = height
+        val pp = parent as? View
+        val pw = pp?.width ?: 0
+        val ph = pp?.height ?: 0
+        if (pw <= 0 || ph <= 0) {
+            post { setInitialPosition() }
+            return
+        }
+        val p = prefs()
+        val savedX = p.getFloat("keyboard_pos_x_pct", -1f)
+        val savedY = p.getFloat("keyboard_pos_y_pct", -1f)
+        val x = if (savedX >= 0f && savedY >= 0f) savedX * pw - w * 0.5f else (pw - w) / 2f
+        val y = if (savedX >= 0f && savedY >= 0f) savedY * ph - h * 0.5f else (ph - h - dpToPx(50f)).toFloat()
+        translationX = x.coerceIn(0f, (pw - w).toFloat())
+        translationY = y.coerceIn(0f, (ph - h).toFloat())
+        bringToFront()
     }
 
     private fun updateSymbolLayer() {
@@ -464,15 +423,13 @@ class VirtualKeyboardView(context: Context) : View(context) {
     }
 
     private fun sendKey(keyCode: Int, down: Boolean) {
-        val l = listener ?: return
+        val t = keyTarget ?: return
         val scan = KeyCodeMapper.getScanCode(keyCode)
-        if (scan != -1) {
-            if (down) l.onKeyDown(scan) else l.onKeyUp(scan)
-        }
+        if (scan != -1) t.sendVirtualKey(scan, down)
     }
 
     private fun sendKeyWithCaps(keyCode: Int, down: Boolean) {
-        if (listener == null) return
+        if (keyTarget == null) return
         val isLetter = keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
         if (isLetter && mCapsState != CAPS_OFF) {
             if (down) {
@@ -494,23 +451,33 @@ class VirtualKeyboardView(context: Context) : View(context) {
         if (info.needsShift) sendKey(KeyEvent.KEYCODE_SHIFT_LEFT, false)
     }
 
+    private fun collectActiveModifiers(list: List<VirtualKeyboardKey>, out: MutableList<VirtualKeyboardKey>) {
+        for (i in 0 until list.size) {
+            val k = list[i]
+            if (isLeftModifier(k) && getLeftModifierState(k) && k !in out) out.add(k)
+        }
+    }
+
+    private fun clearModifierHighlight(list: List<VirtualKeyboardKey>) {
+        for (i in 0 until list.size) {
+            val k = list[i]
+            if (isLeftModifier(k)) k.modActive = false
+        }
+    }
+
     private fun executeCombination(targetKey: VirtualKeyboardKey) {
-        val mods = ArrayList<VirtualKeyboardKey>()
-        val all = ArrayList<VirtualKeyboardKey>(keys.size + mArcKeys.size + mWingKeys.size).apply {
-            addAll(keys)
-            addAll(mArcKeys)
-            addAll(mWingKeys)
-        }
-        for (k in all) {
-            if (isLeftModifier(k) && getLeftModifierState(k) && k !in mods) mods.add(k)
-        }
+        val mods = mComboMods
+        mods.clear()
+        collectActiveModifiers(keys, mods)
+        collectActiveModifiers(mArcKeys, mods)
+        collectActiveModifiers(mWingKeys, mods)
         for (i in 0 until activePointers.size()) {
             val held = activePointers.valueAt(i)
             if (held != null && held.isWing && isLeftModifier(held) && held !in mods) mods.add(held)
         }
         if (mods.isEmpty()) return
 
-        mods.forEach { sendKeyData(it, true) }
+        for (i in 0 until mods.size) sendKeyData(mods[i], true)
 
         val lbl = targetKey.currentLabel ?: targetKey.defaultLabel
         val info = KeyboardKeySpecs.SYMBOL_MAP[lbl]
@@ -527,12 +494,15 @@ class VirtualKeyboardView(context: Context) : View(context) {
         }
 
         for (i in mods.size - 1 downTo 0) sendKeyData(mods[i], false)
+        mods.clear()
 
         leftShiftOn = false
         leftCtrlOn = false
         leftAltOn = false
         leftMetaOn = false
-        all.forEach { if (isLeftModifier(it)) it.modActive = false }
+        clearModifierHighlight(keys)
+        clearModifierHighlight(mArcKeys)
+        clearModifierHighlight(mWingKeys)
         consumeCapsOnce(targetKey.currentKeyCode)
         updateSymbolLayer()
         invalidate()
@@ -553,7 +523,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
 
         if (lbl.length == 1 && !lbl[0].isLetterOrDigit()) {
             if (isDown) {
-                listener?.onTextInput(lbl)
+                keyTarget?.sendVirtualText(lbl)
                 if (mSymbolLayer > 0) mAutoReturnToAbcOnSpace = true
             }
             return
@@ -631,68 +601,63 @@ class VirtualKeyboardView(context: Context) : View(context) {
     private fun isHapticEnabled(): Boolean = prefs().getBoolean(KEY_HAPTIC_FEEDBACK, true)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        return try {
-            val action = event.actionMasked
-            val x = event.x
-            val y = event.y
+        val action = event.actionMasked
+        val x = event.x
+        val y = event.y
 
-            if (!isSplitArcMode && action == MotionEvent.ACTION_DOWN && y < dragHandleHeight) {
-                isDragging = true
-                lastRawX = event.rawX
-                lastRawY = event.rawY
-                bringToFront()
-                return true
-            }
+        if (!isSplitArcMode && action == MotionEvent.ACTION_DOWN && y < dragHandleHeight) {
+            isDragging = true
+            lastRawX = event.rawX
+            lastRawY = event.rawY
+            bringToFront()
+            return true
+        }
 
-            if (!isSplitArcMode && isDragging) {
-                when (action) {
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = event.rawX - lastRawX
-                        val dy = event.rawY - lastRawY
-                        val pp = parent as? View
-                        if (pp != null && pp.width > width && pp.height > height) {
-                            translationX = (translationX + dx).coerceIn(0f, (pp.width - width).toFloat())
-                            translationY = (translationY + dy).coerceIn(0f, (pp.height - height).toFloat())
-                        } else {
-                            translationX += dx
-                            translationY += dy
-                        }
-                        lastRawX = event.rawX
-                        lastRawY = event.rawY
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        isDragging = false
-                        saveKeyboardPosition()
-                    }
-                }
-                return true
-            }
-
-            if (isSplitArcMode && handleSplitHalfDrag(action, x, y)) return true
-
-            val pointerIndex = event.actionIndex
-            val pointerId = event.getPointerId(pointerIndex)
-            val touchX = event.getX(pointerIndex)
-            val touchY = event.getY(pointerIndex)
-            val hitKey = VirtualKeyboardLayoutHelper.findKeyAt(
-                this, touchX, touchY, isSplitArcMode, isTouchScrollEnabled()
-            )
-
+        if (!isSplitArcMode && isDragging) {
             when (action) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
-                    handlePointerDown(action, pointerId, touchX, touchY, hitKey)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
-                    handlePointerUp(pointerId)
-                MotionEvent.ACTION_MOVE -> handlePointerMove(event)
-                MotionEvent.ACTION_CANCEL -> {
-                    handleTouchCancel()
-                    true
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - lastRawX
+                    val dy = event.rawY - lastRawY
+                    val pp = parent as? View
+                    if (pp != null && pp.width > width && pp.height > height) {
+                        translationX = (translationX + dx).coerceIn(0f, (pp.width - width).toFloat())
+                        translationY = (translationY + dy).coerceIn(0f, (pp.height - height).toFloat())
+                    } else {
+                        translationX += dx
+                        translationY += dy
+                    }
+                    lastRawX = event.rawX
+                    lastRawY = event.rawY
                 }
-                else -> true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isDragging = false
+                    saveKeyboardPosition()
+                }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "onTouchEvent error", e)
-            false
+            return true
+        }
+
+        if (isSplitArcMode && handleSplitHalfDrag(action, x, y)) return true
+
+        val pointerIndex = event.actionIndex
+        val pointerId = event.getPointerId(pointerIndex)
+        val touchX = event.getX(pointerIndex)
+        val touchY = event.getY(pointerIndex)
+        val hitKey = VirtualKeyboardLayoutHelper.findKeyAt(
+            this, touchX, touchY, isSplitArcMode, isTouchScrollEnabled()
+        )
+
+        return when (action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                handlePointerDown(action, pointerId, touchX, touchY, hitKey)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+                handlePointerUp(pointerId)
+            MotionEvent.ACTION_MOVE -> handlePointerMove(event)
+            MotionEvent.ACTION_CANCEL -> {
+                handleTouchCancel()
+                true
+            }
+            else -> true
         }
     }
 
@@ -898,7 +863,7 @@ class VirtualKeyboardView(context: Context) : View(context) {
                 val py = event.getY(idx)
                 val dy = py - mTouchScrollLastY
                 mTouchScrollLastY = py
-                if (abs(dy) > 0.5f) listener?.onScroll(dy)
+                if (abs(dy) > 0.5f) keyTarget?.sendVirtualScroll(dy)
             }
         }
 
@@ -980,21 +945,20 @@ class VirtualKeyboardView(context: Context) : View(context) {
     }
 
     private fun dispatchWingAction(action: HudAction?, isDown: Boolean) {
-        val l = listener ?: return
+        val t = keyTarget ?: return
         if (action == null) return
         when (action.type) {
-            HudAction.TYPE_KEY, HudAction.TYPE_MODIFIER ->
-                if (isDown) l.onKeyDown(action.code) else l.onKeyUp(action.code)
+            HudAction.TYPE_KEY, HudAction.TYPE_MODIFIER -> t.sendVirtualKey(action.code, isDown)
             HudAction.TYPE_COMBO -> if (isDown) {
                 HudAction.sendComboKeys(this, action.comboKeys) { down, code ->
-                    if (down) l.onKeyDown(code) else l.onKeyUp(code)
+                    t.sendVirtualKey(code, down)
                 }
             }
-            HudAction.TYPE_TEXT -> if (isDown && action.text.isNotEmpty()) l.onTextInput(action.text)
+            HudAction.TYPE_TEXT -> if (isDown && action.text.isNotEmpty()) t.sendVirtualText(action.text)
             HudAction.TYPE_SYSTEM -> if (isDown) {
                 when (action.systemCommand) {
-                    "clipboard_push" -> l.onClipboardPush()
-                    "clipboard_pull" -> l.onClipboardPull()
+                    "clipboard_push" -> t.pushVirtualClipboard()
+                    "clipboard_pull" -> t.pullVirtualClipboard()
                 }
             }
         }
@@ -1121,31 +1085,23 @@ class VirtualKeyboardView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        try {
-            val density = resources.displayMetrics.density
-            val theme = getKeyboardTheme()
-            if (isSplitArcMode) {
-                mRenderer.drawSplitArc(
-                    canvas, this, mAnimProgress, theme, density,
-                    mSymbolLayer, mCapsState, mCapsState != CAPS_OFF || leftShiftOn,
-                    isTouchScrollEnabled()
-                )
-                return
-            }
-            mRenderer.drawPortrait(
-                canvas, width, height, dragHandleHeight,
-                keyHeight, theme, density, mCapsState, keys
+        val density = resources.displayMetrics.density
+        val theme = getKeyboardTheme()
+        if (isSplitArcMode) {
+            mRenderer.drawSplitArc(
+                canvas, this, mAnimProgress, theme, density,
+                mSymbolLayer, mCapsState, mCapsState != CAPS_OFF || leftShiftOn,
+                isTouchScrollEnabled()
             )
-        } catch (e: Exception) {
-            Log.e(TAG, "onDraw error", e)
+            return
         }
+        mRenderer.drawPortrait(
+            canvas, width, height, dragHandleHeight,
+            keyHeight, theme, density, mCapsState, keys
+        )
     }
 
-    private fun dpToPx(dp: Float): Int = try {
-        (dp * resources.displayMetrics.density).roundToInt()
-    } catch (_: Exception) {
-        dp.roundToInt()
-    }
+    private fun dpToPx(dp: Float): Int = (dp * resources.displayMetrics.density).roundToInt()
 
     companion object {
         private const val TAG = "VirtualKeyboard"

@@ -169,11 +169,9 @@ internal class TabletBridge(private val controller: InputBridgeController) {
     }
 
     companion object {
-        @JvmStatic
         fun isTabletTool(toolType: Int): Boolean =
             toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
 
-        @JvmStatic
         fun containsTabletPointer(event: MotionEvent): Boolean {
             for (i in 0 until event.pointerCount) {
                 if (isTabletTool(event.getToolType(i))) return true
@@ -181,7 +179,6 @@ internal class TabletBridge(private val controller: InputBridgeController) {
             return false
         }
 
-        @JvmStatic
         fun filterTabletPointers(source: MotionEvent, keepTablet: Boolean): MotionEvent? {
             val buttonMask = if (keepTablet) {
                 0.inv()

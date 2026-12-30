@@ -206,7 +206,6 @@ internal class TabletInput(private val sender: Sender) {
         const val BUTTON_PRIMARY = 1
         const val BUTTON_SECONDARY = 2
 
-        @JvmStatic
         fun projectTilt(tiltRadians: Float, azimuthRadians: Float): FloatArray {
             if (!tiltRadians.isFinite() || !azimuthRadians.isFinite()) return floatArrayOf(0f, 0f)
             val tilt = tiltRadians.toDouble().coerceIn(0.0, Math.PI / 2.0)

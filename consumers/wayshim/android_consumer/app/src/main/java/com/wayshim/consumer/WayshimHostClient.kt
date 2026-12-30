@@ -37,7 +37,7 @@ internal object WayshimHostClient {
     class CallbackTargets {
         @Volatile @JvmField var stateTarget: Runnable? = null
         @Volatile @JvmField var activityTarget: Native.ActivityCallbacks? = null
-        @Volatile @JvmField var clipboardTarget: Native.ClipboardCallbacks? = null
+        @Volatile @JvmField var clipboardTarget: Clipboard? = null
         @Volatile @JvmField var pipelineTarget: Native.PipelineCallbacks? = null
         internal val clipAssembler = WayshimHostBridge.ChunkAssembler()
     }
@@ -52,36 +52,30 @@ internal object WayshimHostClient {
     private var deathListener: HostDeathListener? = null
     private val callbackMap = HashMap<SessionKey, CallbackTargets>()
 
-    @JvmStatic
     fun setHostDeathListener(listener: HostDeathListener?) {
         deathListener = listener
     }
 
-    @JvmStatic
     fun clearHostDeathListener(expected: HostDeathListener?) {
         if (deathListener === expected) {
             deathListener = null
         }
     }
 
-    @JvmStatic
     fun resetRetryCooldown() {
         synchronized(lock) {
             lastFailureElapsedMs = 0L
         }
     }
 
-    @JvmStatic
     fun isHostAlive(): Boolean = synchronized(lock) {
         hostBinder?.isBinderAlive == true
     }
 
-    @JvmStatic
     fun isInCooldown(): Boolean = synchronized(lock) {
         lastFailureElapsedMs != 0L && (SystemClock.elapsedRealtime() - lastFailureElapsedMs) < RETRY_COOLDOWN_MS
     }
 
-    @JvmStatic
     @JvmOverloads
     fun prewarmAsync(context: Context?, onFinished: Runnable? = null) {
         if (context == null) {
@@ -112,7 +106,6 @@ internal object WayshimHostClient {
         }
     }
 
-    @JvmStatic
     fun getOrStartConnection(context: Context?): HostConnection? {
         if (context == null) return null
         synchronized(lock) {
@@ -130,22 +123,18 @@ internal object WayshimHostClient {
         }
     }
 
-    @JvmStatic
     fun getOrStart(context: Context?): IBinder? = getOrStartConnection(context)?.binder
 
-    @JvmStatic
     fun getTargets(generation: Long, sessionId: Long): CallbackTargets =
         synchronized(callbackMap) {
             callbackMap.getOrPut(SessionKey(generation, sessionId)) { CallbackTargets() }
         }
 
-    @JvmStatic
     fun findTargets(generation: Long, sessionId: Long): CallbackTargets? =
         synchronized(callbackMap) {
             callbackMap[SessionKey(generation, sessionId)]
         }
 
-    @JvmStatic
     fun removeTargets(generation: Long, sessionId: Long) {
         val removed = synchronized(callbackMap) {
             callbackMap.remove(SessionKey(generation, sessionId))
@@ -153,7 +142,6 @@ internal object WayshimHostClient {
         removed?.clipAssembler?.clear()
     }
 
-    @JvmStatic
     fun clearGenerationTargets(generation: Long) {
         val removed = ArrayList<CallbackTargets>()
         synchronized(callbackMap) {

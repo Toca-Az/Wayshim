@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 class HudGroupView(
     context: Context,
     val model: HudButton,
-    private val mListener: HudFreeformButtonView.ButtonActionListener
+    private val mOverlay: HudOverlayView
 ) : FrameLayout(context) {
     private val mFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val mBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -59,7 +59,7 @@ class HudGroupView(
         removeAllViews()
         val density = resources.displayMetrics.density
         for (child in model.children) {
-            val view = HudFreeformButtonView(context, child, mListener).apply {
+            val view = HudFreeformButtonView(context, child, mOverlay).apply {
                 setInEditMode(mInEditMode)
             }
             val w = maxOf(1, (child.widthDp * density).roundToInt())

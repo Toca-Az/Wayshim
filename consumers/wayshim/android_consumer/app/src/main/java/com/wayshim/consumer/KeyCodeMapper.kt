@@ -4,127 +4,131 @@ import android.content.Context
 import android.view.KeyEvent
 
 object KeyCodeMapper {
-    private val MAP = hashMapOf(
+    private const val SCAN_TABLE_SIZE = 320
+    private val SCAN_TABLE = IntArray(SCAN_TABLE_SIZE) { -1 }.apply {
+        fun map(keyCode: Int, evdev: Int) {
+            if (keyCode in indices) this[keyCode] = evdev
+        }
         // A-Z
-        KeyEvent.KEYCODE_A to 30,
-        KeyEvent.KEYCODE_B to 48,
-        KeyEvent.KEYCODE_C to 46,
-        KeyEvent.KEYCODE_D to 32,
-        KeyEvent.KEYCODE_E to 18,
-        KeyEvent.KEYCODE_F to 33,
-        KeyEvent.KEYCODE_G to 34,
-        KeyEvent.KEYCODE_H to 35,
-        KeyEvent.KEYCODE_I to 23,
-        KeyEvent.KEYCODE_J to 36,
-        KeyEvent.KEYCODE_K to 37,
-        KeyEvent.KEYCODE_L to 38,
-        KeyEvent.KEYCODE_M to 50,
-        KeyEvent.KEYCODE_N to 49,
-        KeyEvent.KEYCODE_O to 24,
-        KeyEvent.KEYCODE_P to 25,
-        KeyEvent.KEYCODE_Q to 16,
-        KeyEvent.KEYCODE_R to 19,
-        KeyEvent.KEYCODE_S to 31,
-        KeyEvent.KEYCODE_T to 20,
-        KeyEvent.KEYCODE_U to 22,
-        KeyEvent.KEYCODE_V to 47,
-        KeyEvent.KEYCODE_W to 17,
-        KeyEvent.KEYCODE_X to 45,
-        KeyEvent.KEYCODE_Y to 21,
-        KeyEvent.KEYCODE_Z to 44,
+        map(KeyEvent.KEYCODE_A, 30)
+        map(KeyEvent.KEYCODE_B, 48)
+        map(KeyEvent.KEYCODE_C, 46)
+        map(KeyEvent.KEYCODE_D, 32)
+        map(KeyEvent.KEYCODE_E, 18)
+        map(KeyEvent.KEYCODE_F, 33)
+        map(KeyEvent.KEYCODE_G, 34)
+        map(KeyEvent.KEYCODE_H, 35)
+        map(KeyEvent.KEYCODE_I, 23)
+        map(KeyEvent.KEYCODE_J, 36)
+        map(KeyEvent.KEYCODE_K, 37)
+        map(KeyEvent.KEYCODE_L, 38)
+        map(KeyEvent.KEYCODE_M, 50)
+        map(KeyEvent.KEYCODE_N, 49)
+        map(KeyEvent.KEYCODE_O, 24)
+        map(KeyEvent.KEYCODE_P, 25)
+        map(KeyEvent.KEYCODE_Q, 16)
+        map(KeyEvent.KEYCODE_R, 19)
+        map(KeyEvent.KEYCODE_S, 31)
+        map(KeyEvent.KEYCODE_T, 20)
+        map(KeyEvent.KEYCODE_U, 22)
+        map(KeyEvent.KEYCODE_V, 47)
+        map(KeyEvent.KEYCODE_W, 17)
+        map(KeyEvent.KEYCODE_X, 45)
+        map(KeyEvent.KEYCODE_Y, 21)
+        map(KeyEvent.KEYCODE_Z, 44)
         // 0-9
-        KeyEvent.KEYCODE_0 to 11,
-        KeyEvent.KEYCODE_1 to 2,
-        KeyEvent.KEYCODE_2 to 3,
-        KeyEvent.KEYCODE_3 to 4,
-        KeyEvent.KEYCODE_4 to 5,
-        KeyEvent.KEYCODE_5 to 6,
-        KeyEvent.KEYCODE_6 to 7,
-        KeyEvent.KEYCODE_7 to 8,
-        KeyEvent.KEYCODE_8 to 9,
-        KeyEvent.KEYCODE_9 to 10,
+        map(KeyEvent.KEYCODE_0, 11)
+        map(KeyEvent.KEYCODE_1, 2)
+        map(KeyEvent.KEYCODE_2, 3)
+        map(KeyEvent.KEYCODE_3, 4)
+        map(KeyEvent.KEYCODE_4, 5)
+        map(KeyEvent.KEYCODE_5, 6)
+        map(KeyEvent.KEYCODE_6, 7)
+        map(KeyEvent.KEYCODE_7, 8)
+        map(KeyEvent.KEYCODE_8, 9)
+        map(KeyEvent.KEYCODE_9, 10)
         // Symbols
-        KeyEvent.KEYCODE_MINUS to 12,
-        KeyEvent.KEYCODE_EQUALS to 13,
-        KeyEvent.KEYCODE_LEFT_BRACKET to 26,
-        KeyEvent.KEYCODE_RIGHT_BRACKET to 27,
-        KeyEvent.KEYCODE_BACKSLASH to 43,
-        KeyEvent.KEYCODE_SEMICOLON to 39,
-        KeyEvent.KEYCODE_APOSTROPHE to 40,
-        KeyEvent.KEYCODE_COMMA to 51,
-        KeyEvent.KEYCODE_PERIOD to 52,
-        KeyEvent.KEYCODE_SLASH to 53,
-        KeyEvent.KEYCODE_GRAVE to 41,
+        map(KeyEvent.KEYCODE_MINUS, 12)
+        map(KeyEvent.KEYCODE_EQUALS, 13)
+        map(KeyEvent.KEYCODE_LEFT_BRACKET, 26)
+        map(KeyEvent.KEYCODE_RIGHT_BRACKET, 27)
+        map(KeyEvent.KEYCODE_BACKSLASH, 43)
+        map(KeyEvent.KEYCODE_SEMICOLON, 39)
+        map(KeyEvent.KEYCODE_APOSTROPHE, 40)
+        map(KeyEvent.KEYCODE_COMMA, 51)
+        map(KeyEvent.KEYCODE_PERIOD, 52)
+        map(KeyEvent.KEYCODE_SLASH, 53)
+        map(KeyEvent.KEYCODE_GRAVE, 41)
         // Function / Modifiers
-        KeyEvent.KEYCODE_SPACE to 57,
-        KeyEvent.KEYCODE_ENTER to 28,
-        KeyEvent.KEYCODE_DEL to 14,
-        KeyEvent.KEYCODE_FORWARD_DEL to 111,
-        KeyEvent.KEYCODE_TAB to 15,
-        KeyEvent.KEYCODE_ESCAPE to 1,
-        KeyEvent.KEYCODE_SHIFT_LEFT to 42,
-        KeyEvent.KEYCODE_SHIFT_RIGHT to 54,
-        KeyEvent.KEYCODE_CTRL_LEFT to 29,
-        KeyEvent.KEYCODE_CTRL_RIGHT to 97,
-        KeyEvent.KEYCODE_ALT_LEFT to 56,
-        KeyEvent.KEYCODE_ALT_RIGHT to 100,
-        KeyEvent.KEYCODE_META_LEFT to 125,
-        KeyEvent.KEYCODE_META_RIGHT to 126,
-        KeyEvent.KEYCODE_SEARCH to 125,
-        KeyEvent.KEYCODE_ASSIST to 125,
-        KeyEvent.KEYCODE_CAPS_LOCK to 58,
+        map(KeyEvent.KEYCODE_SPACE, 57)
+        map(KeyEvent.KEYCODE_ENTER, 28)
+        map(KeyEvent.KEYCODE_DEL, 14)
+        map(KeyEvent.KEYCODE_FORWARD_DEL, 111)
+        map(KeyEvent.KEYCODE_TAB, 15)
+        map(KeyEvent.KEYCODE_ESCAPE, 1)
+        map(KeyEvent.KEYCODE_SHIFT_LEFT, 42)
+        map(KeyEvent.KEYCODE_SHIFT_RIGHT, 54)
+        map(KeyEvent.KEYCODE_CTRL_LEFT, 29)
+        map(KeyEvent.KEYCODE_CTRL_RIGHT, 97)
+        map(KeyEvent.KEYCODE_ALT_LEFT, 56)
+        map(KeyEvent.KEYCODE_ALT_RIGHT, 100)
+        map(KeyEvent.KEYCODE_META_LEFT, 125)
+        map(KeyEvent.KEYCODE_META_RIGHT, 126)
+        map(KeyEvent.KEYCODE_SEARCH, 125)
+        map(KeyEvent.KEYCODE_ASSIST, 125)
+        map(KeyEvent.KEYCODE_CAPS_LOCK, 58)
         // D-pad
-        KeyEvent.KEYCODE_DPAD_UP to 103,
-        KeyEvent.KEYCODE_DPAD_DOWN to 108,
-        KeyEvent.KEYCODE_DPAD_LEFT to 105,
-        KeyEvent.KEYCODE_DPAD_RIGHT to 106,
+        map(KeyEvent.KEYCODE_DPAD_UP, 103)
+        map(KeyEvent.KEYCODE_DPAD_DOWN, 108)
+        map(KeyEvent.KEYCODE_DPAD_LEFT, 105)
+        map(KeyEvent.KEYCODE_DPAD_RIGHT, 106)
         // F1-F24
-        KeyEvent.KEYCODE_F1 to 59,
-        KeyEvent.KEYCODE_F2 to 60,
-        KeyEvent.KEYCODE_F3 to 61,
-        KeyEvent.KEYCODE_F4 to 62,
-        KeyEvent.KEYCODE_F5 to 63,
-        KeyEvent.KEYCODE_F6 to 64,
-        KeyEvent.KEYCODE_F7 to 65,
-        KeyEvent.KEYCODE_F8 to 66,
-        KeyEvent.KEYCODE_F9 to 67,
-        KeyEvent.KEYCODE_F10 to 68,
-        KeyEvent.KEYCODE_F11 to 87,
-        KeyEvent.KEYCODE_F12 to 88,
-        KeyEvent.KEYCODE_F13 to 183,
-        KeyEvent.KEYCODE_F14 to 184,
-        KeyEvent.KEYCODE_F15 to 185,
-        KeyEvent.KEYCODE_F16 to 186,
-        KeyEvent.KEYCODE_F17 to 187,
-        KeyEvent.KEYCODE_F18 to 188,
-        KeyEvent.KEYCODE_F19 to 189,
-        KeyEvent.KEYCODE_F20 to 190,
-        KeyEvent.KEYCODE_F21 to 191,
-        KeyEvent.KEYCODE_F22 to 192,
-        KeyEvent.KEYCODE_F23 to 193,
-        KeyEvent.KEYCODE_F24 to 194,
+        map(KeyEvent.KEYCODE_F1, 59)
+        map(KeyEvent.KEYCODE_F2, 60)
+        map(KeyEvent.KEYCODE_F3, 61)
+        map(KeyEvent.KEYCODE_F4, 62)
+        map(KeyEvent.KEYCODE_F5, 63)
+        map(KeyEvent.KEYCODE_F6, 64)
+        map(KeyEvent.KEYCODE_F7, 65)
+        map(KeyEvent.KEYCODE_F8, 66)
+        map(KeyEvent.KEYCODE_F9, 67)
+        map(KeyEvent.KEYCODE_F10, 68)
+        map(KeyEvent.KEYCODE_F11, 87)
+        map(KeyEvent.KEYCODE_F12, 88)
+        map(KeyEvent.KEYCODE_F13, 183)
+        map(KeyEvent.KEYCODE_F14, 184)
+        map(KeyEvent.KEYCODE_F15, 185)
+        map(KeyEvent.KEYCODE_F16, 186)
+        map(KeyEvent.KEYCODE_F17, 187)
+        map(KeyEvent.KEYCODE_F18, 188)
+        map(KeyEvent.KEYCODE_F19, 189)
+        map(KeyEvent.KEYCODE_F20, 190)
+        map(KeyEvent.KEYCODE_F21, 191)
+        map(KeyEvent.KEYCODE_F22, 192)
+        map(KeyEvent.KEYCODE_F23, 193)
+        map(KeyEvent.KEYCODE_F24, 194)
         // Nav / System
-        KeyEvent.KEYCODE_MOVE_HOME to 102,
-        KeyEvent.KEYCODE_MOVE_END to 107,
-        KeyEvent.KEYCODE_PAGE_UP to 104,
-        KeyEvent.KEYCODE_PAGE_DOWN to 109,
-        KeyEvent.KEYCODE_INSERT to 110,
-        KeyEvent.KEYCODE_SYSRQ to 99,
-        KeyEvent.KEYCODE_SCROLL_LOCK to 70,
-        KeyEvent.KEYCODE_BREAK to 119,
-        KeyEvent.KEYCODE_MENU to 139,
-        KeyEvent.KEYCODE_FUNCTION to 464,
+        map(KeyEvent.KEYCODE_MOVE_HOME, 102)
+        map(KeyEvent.KEYCODE_MOVE_END, 107)
+        map(KeyEvent.KEYCODE_PAGE_UP, 104)
+        map(KeyEvent.KEYCODE_PAGE_DOWN, 109)
+        map(KeyEvent.KEYCODE_INSERT, 110)
+        map(KeyEvent.KEYCODE_SYSRQ, 99)
+        map(KeyEvent.KEYCODE_SCROLL_LOCK, 70)
+        map(KeyEvent.KEYCODE_BREAK, 119)
+        map(KeyEvent.KEYCODE_MENU, 139)
+        map(KeyEvent.KEYCODE_FUNCTION, 464)
         // Media / Brightness fallback
-        KeyEvent.KEYCODE_VOLUME_MUTE to 113,
-        KeyEvent.KEYCODE_VOLUME_DOWN to 114,
-        KeyEvent.KEYCODE_VOLUME_UP to 115,
-        KeyEvent.KEYCODE_MEDIA_NEXT to 163,
-        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to 164,
-        KeyEvent.KEYCODE_MEDIA_PREVIOUS to 165,
-        KeyEvent.KEYCODE_MEDIA_STOP to 166,
-        KeyEvent.KEYCODE_BRIGHTNESS_DOWN to 224,
-        KeyEvent.KEYCODE_BRIGHTNESS_UP to 225
-    )
+        map(KeyEvent.KEYCODE_VOLUME_MUTE, 113)
+        map(KeyEvent.KEYCODE_VOLUME_DOWN, 114)
+        map(KeyEvent.KEYCODE_VOLUME_UP, 115)
+        map(KeyEvent.KEYCODE_MEDIA_NEXT, 163)
+        map(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 164)
+        map(KeyEvent.KEYCODE_MEDIA_PREVIOUS, 165)
+        map(KeyEvent.KEYCODE_MEDIA_STOP, 166)
+        map(KeyEvent.KEYCODE_BRIGHTNESS_DOWN, 224)
+        map(KeyEvent.KEYCODE_BRIGHTNESS_UP, 225)
+    }
 
     private val NAME_RES = hashMapOf(
         KeyEvent.KEYCODE_VOLUME_UP to R.string.key_volume_up,
@@ -142,7 +146,6 @@ object KeyCodeMapper {
         KeyEvent.KEYCODE_BACK to R.string.key_back
     )
 
-    @JvmStatic
     fun keyName(ctx: Context, keyCode: Int, scanCode: Int): String {
         val nameRes = NAME_RES[keyCode] ?: 0
         if (nameRes != 0) return ctx.getString(nameRes)
@@ -153,6 +156,6 @@ object KeyCodeMapper {
         return ctx.getString(R.string.status_current_none)
     }
 
-    @JvmStatic
-    fun getScanCode(keyCode: Int): Int = MAP[keyCode] ?: -1
+    fun getScanCode(keyCode: Int): Int =
+        if (keyCode in SCAN_TABLE.indices) SCAN_TABLE[keyCode] else -1
 }

@@ -27,35 +27,20 @@ import android.widget.Toast
 open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCallbacks {
 
     private var surfaceView: SurfaceView? = null
-    private var displayFailed = false
-    private lateinit var settingsStore: AppSettingsStore
-    private var sessionController: DisplaySessionController? = null
-    private val viewport = DisplayViewport()
+    internal var displayFailed = false
+    internal lateinit var settingsStore: AppSettingsStore
+    internal var sessionController: DisplaySessionController? = null
+    internal val viewport = DisplayViewport()
     private val mMediaHelper = MainActivityMediaHelper()
 
-    private val mOverlayHelper = MainActivityOverlayHelper(object : MainActivityOverlayHelper.Host {
-        override fun getActivity(): Activity = this@MainActivity
-        override fun getNative(): Native? = this@MainActivity.getNative()
-        override fun getClipboard(): Clipboard? = this@MainActivity.getClipboard()
-        override fun getSettingsStore(): AppSettingsStore = settingsStore
-        override fun getSessionController(): DisplaySessionController? = sessionController
-        override fun getInputBridge(): InputBridgeController = inputBridge
-        override fun getPointerController(): CapturedPointerController = pointerController
-        override fun getKeyDispatcher(): KeyInputDispatcher = keyDispatcher
-        override fun getViewport(): DisplayViewport = viewport
-        override fun relayout() = this@MainActivity.relayout()
-        override fun onActivityTouchEvent(event: MotionEvent): Boolean = this@MainActivity.onTouchEvent(event)
-        override fun onActivityGenericMotionEvent(event: MotionEvent): Boolean =
-            this@MainActivity.onGenericMotionEvent(event)
-        override fun stopDisplaySession() = this@MainActivity.stopDisplaySession()
-    })
+    private val mOverlayHelper = MainActivityOverlayHelper(this)
 
     private var mWindowName = "wayshim"
     private var mRegisteredSocket: String? = null
     private var mRoot: FrameLayout? = null
-    private lateinit var pointerController: CapturedPointerController
-    private lateinit var inputBridge: InputBridgeController
-    private lateinit var keyDispatcher: KeyInputDispatcher
+    internal lateinit var pointerController: CapturedPointerController
+    internal lateinit var inputBridge: InputBridgeController
+    internal lateinit var keyDispatcher: KeyInputDispatcher
 
     private var immersive: ImmersiveInputController? = null
     private var hudTouchAssembler: HudTouchEventAssembler? = null
@@ -68,8 +53,8 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
     private val automaticImmersive = AutomaticImmersiveEntry()
     private val automaticImmersiveEntry = Runnable { tryAutomaticImmersiveEntry() }
 
-    private fun getNative(): Native? = sessionController?.native
-    private fun getClipboard(): Clipboard? = sessionController?.clipboard
+    internal fun getNative(): Native? = sessionController?.native
+    internal fun getClipboard(): Clipboard? = sessionController?.clipboard
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -83,7 +68,7 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
         }
     }
 
-    private fun updateDisplayRotation() {
+    internal fun updateDisplayRotation() {
         display?.let { displayRotation = it.rotation }
     }
 
@@ -164,7 +149,7 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
         inputBridge.tabletBridge.resetIdentitySession()
     }
 
-    private fun stopDisplaySession() {
+    internal fun stopDisplaySession() {
         cancelLocalTouchAndTablet()
         sessionController?.stopDisplaySession()
         inputBridge.tabletBridge.resetIdentitySession()
@@ -211,7 +196,7 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
         }
     }
 
-    private fun registerWindow() {
+    internal fun registerWindow() {
         val sc = sessionController ?: return
         val sock = sc.resolveSocketPath()
         if (sock == mRegisteredSocket) return
@@ -229,47 +214,7 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
         super.onCreate(savedInstanceState)
 
         settingsStore = AppSettingsStore.from(this)
-        val sc = DisplaySessionController(object : DisplaySessionController.Host {
-            override fun getActivity(): Activity = this@MainActivity
-            override fun isSecondaryWindow(): Boolean = this@MainActivity is SecondaryActivity
-            override fun isDisplayFailed(): Boolean = displayFailed
-            override fun onDisplayRotationNeeded() = updateDisplayRotation()
-            override fun onBeforeReconnect() {
-                pointerController.ensurePointerPosition()
-                applyCameraState()
-                releaseScreenTouches()
-                inputBridge.tabletBridge.resetIdentitySession()
-            }
-            override fun onAfterReconnect() {
-                applyMicState()
-                applyAudioLatency()
-                applyAudioKeepalive()
-            }
-            override fun onTouchpadBoundsUpdate() {
-                inputBridge.updateTouchpadBounds(null)
-            }
-            override fun onWindowRegistrationNeeded() = registerWindow()
-            override fun onNativeSessionStarted(nativeHandle: Native) {
-                val imm = immersive ?: return
-                imm.syncNativePipelineHandle(nativeHandle)
-                if (imm.isNativePipelineActive) {
-                    nativeHandle.setPipelineTarget(pipelineCallbacks)
-                    if (hasWindowFocus()) {
-                        nativeHandle.setInputTarget(true)
-                        syncNativeHudAndViewport()
-                        syncNativeInputPrefs()
-                    }
-                } else {
-                    scheduleAutomaticImmersiveEntry()
-                }
-            }
-            override fun onNativeSessionStopped(nativeHandle: Native) {
-                if (immersive?.isNativePipelineActive == true) {
-                    nativeHandle.setInputTarget(false)
-                }
-                hudTouchAssembler?.cancelAllLocal()
-            }
-        }, viewport, settingsStore, lifecycleHandler)
+        val sc = DisplaySessionController(this, viewport, settingsStore, lifecycleHandler)
         sessionController = sc
 
         pointerController = CapturedPointerController(this, viewport, sc, lifecycleHandler)
@@ -308,8 +253,8 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
         window.setDecorFitsSystemWindows(false)
 
         mOverlayHelper.buildContentView()
-        mRoot = mOverlayHelper.getRoot()
-        surfaceView = mOverlayHelper.getSurfaceView()?.also { sv ->
+        mRoot = mOverlayHelper.root
+        surfaceView = mOverlayHelper.surfaceView?.also { sv ->
             sv.holder.addCallback(this)
         }
 
@@ -528,7 +473,42 @@ open class MainActivity : Activity(), SurfaceHolder.Callback, Native.ActivityCal
         syncNativeHudAndViewport()
     }
 
-    private fun relayout() {
+    internal fun onBeforeReconnect() {
+        pointerController.ensurePointerPosition()
+        applyCameraState()
+        releaseScreenTouches()
+        inputBridge.tabletBridge.resetIdentitySession()
+    }
+
+    internal fun onAfterReconnect() {
+        applyMicState()
+        applyAudioLatency()
+        applyAudioKeepalive()
+    }
+
+    internal fun onNativeSessionStarted(nativeHandle: Native) {
+        val imm = immersive ?: return
+        imm.syncNativePipelineHandle(nativeHandle)
+        if (imm.isNativePipelineActive) {
+            nativeHandle.setPipelineTarget(pipelineCallbacks)
+            if (hasWindowFocus()) {
+                nativeHandle.setInputTarget(true)
+                syncNativeHudAndViewport()
+                syncNativeInputPrefs()
+            }
+        } else {
+            scheduleAutomaticImmersiveEntry()
+        }
+    }
+
+    internal fun onNativeSessionStopped(nativeHandle: Native) {
+        if (immersive?.isNativePipelineActive == true) {
+            nativeHandle.setInputTarget(false)
+        }
+        hudTouchAssembler?.cancelAllLocal()
+    }
+
+    internal fun relayout() {
         viewport.relayout()
         syncNativeHudAndViewport()
     }

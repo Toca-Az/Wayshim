@@ -85,7 +85,6 @@ internal object KeyboardKeySpecs {
         arrayOf("€", "£", "¥", "¢", "₹")
     )
 
-    @JvmStatic
     fun splitArcRows(symbolLayer: Int, rightHanded: Boolean, rightSide: Boolean): Array<Array<String>> =
         when (symbolLayer) {
             1 -> if (rightHanded) {
@@ -236,9 +235,7 @@ internal object KeyboardKeySpecs {
         "Space" to 3.0f
     )
 
-    @JvmStatic
     fun getKeyCodeForLabel(label: String): Int = KEYCODE_BY_LABEL[label] ?: KeyEvent.KEYCODE_UNKNOWN
 
-    @JvmStatic
     fun getWeightForLabel(label: String): Float = WEIGHT_BY_LABEL[label] ?: 1.0f
 }

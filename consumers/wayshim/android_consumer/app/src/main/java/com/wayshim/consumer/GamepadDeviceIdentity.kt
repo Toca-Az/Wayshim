@@ -19,7 +19,6 @@ internal object GamepadDeviceIdentity {
         @JvmField val keyboardType: Int
     )
 
-    @JvmStatic
     fun sameIdentity(
         expectedName: String?,
         expectedVendor: Int,
@@ -34,12 +33,10 @@ internal object GamepadDeviceIdentity {
         expectedVendor == actualVendor &&
         expectedProduct == actualProduct
 
-    @JvmStatic
     fun hasControllerSource(sources: Int): Boolean =
         (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
             (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
 
-    @JvmStatic
     fun matches(
         expectedName: String?,
         expectedVendor: Int,
@@ -51,7 +48,6 @@ internal object GamepadDeviceIdentity {
         device.sources, device.keyboardType
     )
 
-    @JvmStatic
     fun matches(
         expectedName: String?,
         expectedVendor: Int,
@@ -72,7 +68,6 @@ internal object GamepadDeviceIdentity {
         return controller && (!keyboardSource || safeKeyboardType) && (sources and ALLOWED_SOURCES.inv()) == 0
     }
 
-    @JvmStatic
     fun findUniqueDeviceId(
         name: String?,
         vendor: Int,

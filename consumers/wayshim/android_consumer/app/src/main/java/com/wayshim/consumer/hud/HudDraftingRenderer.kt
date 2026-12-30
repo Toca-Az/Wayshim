@@ -173,7 +173,6 @@ internal class HudDraftingRenderer(private val mContext: Context, density: Float
     }
 
     companion object {
-        @JvmStatic
         fun showFirstTimeNoticeDialog(ctx: Context, onAcknowledged: Runnable?) {
             val dialogView = LayoutInflater.from(ctx).inflate(R.layout.dialog_editorial_info, null)
             dialogView.findViewById<TextView>(R.id.txt_dialog_title).setText(R.string.hud_overlay_orientation_title)

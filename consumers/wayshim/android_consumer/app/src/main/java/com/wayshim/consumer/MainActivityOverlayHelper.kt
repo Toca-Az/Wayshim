@@ -21,23 +21,7 @@ import java.nio.charset.StandardCharsets
  * Root view, SurfaceView container, HUD overlay, virtual keyboard, layout/insets
  * callbacks, display error dialog, and background-whitelist helper for [MainActivity].
  */
-internal class MainActivityOverlayHelper(private val host: Host) {
-
-    interface Host {
-        fun getActivity(): Activity
-        fun getNative(): Native?
-        fun getClipboard(): Clipboard?
-        fun getSettingsStore(): AppSettingsStore
-        fun getSessionController(): DisplaySessionController?
-        fun getInputBridge(): InputBridgeController
-        fun getPointerController(): CapturedPointerController
-        fun getKeyDispatcher(): KeyInputDispatcher
-        fun getViewport(): DisplayViewport
-        fun relayout()
-        fun onActivityTouchEvent(event: MotionEvent): Boolean
-        fun onActivityGenericMotionEvent(event: MotionEvent): Boolean
-        fun stopDisplaySession()
-    }
+internal class MainActivityOverlayHelper(private val activity: MainActivity) {
 
     private var mRoot: FrameLayout? = null
     private var mSurfaceView: SurfaceView? = null
@@ -45,12 +29,12 @@ internal class MainActivityOverlayHelper(private val host: Host) {
     private var mVirtualKeyboardView: VirtualKeyboardView? = null
     private var mDensity = 1f
 
-    fun getRoot(): FrameLayout? = mRoot
-    fun getSurfaceView(): SurfaceView? = mSurfaceView
+    val root: FrameLayout? get() = mRoot
+    val surfaceView: SurfaceView? get() = mSurfaceView
     val hudOverlay: HudOverlayView? get() = mHudOverlay
 
     fun buildContentView() {
-        val act = host.getActivity()
+        val act = activity
         val sv = SurfaceView(act).apply {
             isFocusable = true
             isFocusableInTouchMode = true
@@ -66,7 +50,7 @@ internal class MainActivityOverlayHelper(private val host: Host) {
                 if (!TabletBridge.containsTabletPointer(event)) {
                     return superDispatch(event)
                 }
-                host.getInputBridge().tabletBridge.handleTabletMotionEvent(event)
+                activity.inputBridge.tabletBridge.handleTabletMotionEvent(event)
                 val fingers = TabletBridge.filterTabletPointers(event, false) ?: return true
                 return try {
                     if (!superDispatch(fingers)) fallback(fingers)
@@ -80,24 +64,24 @@ internal class MainActivityOverlayHelper(private val host: Host) {
                 dispatchWithoutTabletPointers(
                     event,
                     { super.dispatchTouchEvent(it) },
-                    { host.onActivityTouchEvent(it) }
+                    { activity.onTouchEvent(it) }
                 )
 
             override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
                 dispatchWithoutTabletPointers(
                     event,
                     { super.dispatchGenericMotionEvent(it) },
-                    { host.onActivityGenericMotionEvent(it) }
+                    { activity.onGenericMotionEvent(it) }
                 )
 
             override fun dispatchCapturedPointerEvent(event: MotionEvent): Boolean {
-                if (host.getPointerController().handleCapturedPointerEvent(event)) return true
+                if (activity.pointerController.handleCapturedPointerEvent(event)) return true
                 return super.dispatchCapturedPointerEvent(event)
             }
 
             override fun dispatchPointerCaptureChanged(hasCapture: Boolean) {
                 super.dispatchPointerCaptureChanged(hasCapture)
-                host.getInputBridge().onPointerCaptureChanged(hasCapture)
+                activity.inputBridge.onPointerCaptureChanged(hasCapture)
             }
         }
 
@@ -111,7 +95,7 @@ internal class MainActivityOverlayHelper(private val host: Host) {
 
         mRoot = root
         mDensity = act.resources.displayMetrics.density
-        host.getViewport().attach(root, sv)
+        activity.viewport.attach(root, sv)
 
         attachHudOverlay(act, root)
         attachVirtualKeyboard(act, root)
@@ -123,9 +107,9 @@ internal class MainActivityOverlayHelper(private val host: Host) {
             val oldH = oldBottom - oldTop
             Log.d("VirtualKeyboard", "root layout changed: ${newW}x$newH (was ${oldW}x$oldH)")
             if (newW != oldW || newH != oldH) {
-                host.relayout()
-                val sessionController = host.getSessionController()
-                if (host.getViewport().isSurfaceReady && host.getNative() != null && sessionController != null) {
+                activity.relayout()
+                val sessionController = activity.sessionController
+                if (activity.viewport.isSurfaceReady && activity.getNative() != null && sessionController != null) {
                     v.post { sessionController.syncScreenSizeToSurface() }
                 }
                 if (mVirtualKeyboardView?.visibility == View.VISIBLE) {
@@ -139,28 +123,28 @@ internal class MainActivityOverlayHelper(private val host: Host) {
 
         root.setOnApplyWindowInsetsListener { v, insets ->
             mHudOverlay?.applySystemInsets(insets)
-            host.relayout()
+            activity.relayout()
             v.onApplyWindowInsets(insets)
         }
     }
 
     private fun attachHudOverlay(act: Activity, root: FrameLayout) {
-        val hudPrefs = host.getSettingsStore().raw()
+        val hudPrefs = activity.settingsStore.raw()
         val overlay = HudOverlayView(act, hudPrefs, object : HudOverlayView.HudHost {
             override fun sendKey(action: Int, evdevCode: Int) {
-                host.getNative()?.sendKey(action, evdevCode)
+                activity.getNative()?.sendKey(action, evdevCode)
             }
             override fun sendTextInput(utf8: ByteArray) {
-                host.getNative()?.sendTextInput(utf8)
+                activity.getNative()?.sendTextInput(utf8)
             }
             override fun sendMouseMotion(dx: Float, dy: Float) {
-                host.getPointerController().sendCapturedTouchpadMotion(dx, dy)
+                activity.pointerController.sendCapturedTouchpadMotion(dx, dy)
             }
             override fun sendMouseButton(button: Int, pressed: Boolean) {
-                host.getNative()?.sendMouseButton(button, pressed)
+                activity.getNative()?.sendMouseButton(button, pressed)
             }
             override fun sendMouseScroll(axis: Int, value: Float) {
-                host.getNative()?.sendMouseScroll(axis, value)
+                activity.getNative()?.sendMouseScroll(axis, value)
             }
             override fun toggleVirtualKeyboard() {
                 this@MainActivityOverlayHelper.toggleVirtualKeyboard()
@@ -169,16 +153,16 @@ internal class MainActivityOverlayHelper(private val host: Host) {
                 act.startActivity(Intent(act, SettingsActivity::class.java))
             }
             override fun pushClipboardToRemote() {
-                host.getKeyDispatcher().pushClipboardToRemote()
+                activity.keyDispatcher.pushClipboardToRemote()
             }
             override fun pullClipboardFromRemote() {
-                host.getKeyDispatcher().pullClipboardFromRemote()
+                activity.keyDispatcher.pullClipboardFromRemote()
             }
             override fun onLayoutSaved() {
-                if (mRoot != null) host.relayout()
+                if (mRoot != null) activity.relayout()
             }
             override fun isNativeReady(): Boolean =
-                host.getNative() != null && host.getViewport().isSurfaceReady
+                activity.getNative() != null && activity.viewport.isSurfaceReady
             override fun onEditModeExited() = Unit
         })
         mHudOverlay = overlay
@@ -192,32 +176,26 @@ internal class MainActivityOverlayHelper(private val host: Host) {
         overlay.post { overlay.rebuildActiveLayout() }
     }
 
+    internal fun sendVirtualKey(scanCode: Int, down: Boolean) {
+        activity.getNative()?.sendKey(if (down) 0 else 1, scanCode)
+    }
+
+    internal fun sendVirtualText(text: String) {
+        if (text.isNotEmpty()) activity.getNative()?.sendTextInput(text.toByteArray(StandardCharsets.UTF_8))
+    }
+
+    internal fun sendVirtualScroll(dy: Float) {
+        activity.getNative()?.sendMouseScroll(0, -dy * 0.5f)
+    }
+
+    internal fun pushVirtualClipboard() = Clipboard.pushWithFeedback(activity, activity.getClipboard())
+    internal fun pullVirtualClipboard() = Clipboard.pullWithFeedback(activity, activity.getClipboard())
+
     private fun attachVirtualKeyboard(act: Activity, root: FrameLayout) {
         val vk = VirtualKeyboardView(act).apply {
             visibility = View.GONE
             setOnDismissListener { applyHudVisibility() }
-            setOnKeyEventListener(object : VirtualKeyboardView.OnKeyEventListener {
-                override fun onKeyDown(scanCode: Int) {
-                    host.getNative()?.sendKey(0, scanCode)
-                }
-                override fun onKeyUp(scanCode: Int) {
-                    host.getNative()?.sendKey(1, scanCode)
-                }
-                override fun onTextInput(text: String) {
-                    if (text.isNotEmpty()) {
-                        host.getNative()?.sendTextInput(text.toByteArray(StandardCharsets.UTF_8))
-                    }
-                }
-                override fun onScroll(dy: Float) {
-                    host.getNative()?.sendMouseScroll(0, -dy * 0.5f)
-                }
-                override fun onClipboardPush() {
-                    Clipboard.pushWithFeedback(act, host.getClipboard())
-                }
-                override fun onClipboardPull() {
-                    Clipboard.pullWithFeedback(act, host.getClipboard())
-                }
-            })
+            setKeyTarget(this@MainActivityOverlayHelper)
         }
         mVirtualKeyboardView = vk
         root.addView(
@@ -264,7 +242,7 @@ internal class MainActivityOverlayHelper(private val host: Host) {
     fun applyHudVisibility() {
         val hud = mHudOverlay ?: return
         val keyboardUp = mVirtualKeyboardView?.visibility == View.VISIBLE
-        val wantHud = host.getSettingsStore().isUseHudOverlay()
+        val wantHud = activity.settingsStore.isUseHudOverlay()
         hud.setLayer(if (keyboardUp) HudOverlayView.LAYER_KEYBOARD else HudOverlayView.LAYER_HUD)
         hud.visibility = if (wantHud) View.VISIBLE else View.GONE
     }
@@ -281,7 +259,7 @@ internal class MainActivityOverlayHelper(private val host: Host) {
         vk.showWithAnimation()
         applyHudVisibility()
 
-        val act = host.getActivity()
+        val act = activity
         val imm = act.getSystemService(InputMethodManager::class.java)
         val focus = act.currentFocus
         if (imm != null && focus != null) {
@@ -328,12 +306,12 @@ internal class MainActivityOverlayHelper(private val host: Host) {
 
     fun handleConfigurationChanged() {
         val root = mRoot
-        val sessionController = host.getSessionController()
+        val sessionController = activity.sessionController
         if (root != null) {
             root.post {
                 root.rootWindowInsets?.let { insets -> mHudOverlay?.applySystemInsets(insets) }
-                host.relayout()
-                host.getInputBridge().updateTouchpadBounds(null)
+                activity.relayout()
+                activity.inputBridge.updateTouchpadBounds(null)
                 mHudOverlay?.rebuildActiveLayout()
                 mVirtualKeyboardView?.let { vk ->
                     vk.updateScreenSize()
@@ -344,30 +322,30 @@ internal class MainActivityOverlayHelper(private val host: Host) {
                 root.postDelayed({ sessionController.syncScreenSizeToSurface() }, 400L)
             }
         } else {
-            host.relayout()
+            activity.relayout()
         }
     }
 
     fun handleMultiWindowModeChanged() {
         val root = mRoot
-        val sessionController = host.getSessionController()
+        val sessionController = activity.sessionController
         if (root != null) {
             root.post {
                 root.rootWindowInsets?.let { insets -> mHudOverlay?.applySystemInsets(insets) }
-                host.relayout()
+                activity.relayout()
             }
             if (sessionController != null) {
                 root.postDelayed({ sessionController.syncScreenSizeToSurface() }, 200L)
             }
         } else {
-            host.relayout()
+            activity.relayout()
         }
     }
 
     fun showDisplayErrorDialog(error: Int) {
-        val act = host.getActivity()
+        val act = activity
         Log.e(TAG, "HDR display connection rejected: $error")
-        host.stopDisplaySession()
+        activity.stopDisplaySession()
         val dialogView = LayoutInflater.from(act).inflate(R.layout.dialog_editorial_info, null)
         dialogView.findViewById<TextView>(R.id.txt_dialog_title).setText(R.string.hdr_error_title)
         dialogView.findViewById<TextView>(R.id.txt_dialog_message).setText(
@@ -385,7 +363,7 @@ internal class MainActivityOverlayHelper(private val host: Host) {
     }
 
     fun ensureBackgroundWhitelistAndGuide(lifecycleHandler: Handler) {
-        val act = host.getActivity()
+        val act = activity
         val pkg = act.packageName
         Thread({
             val quotedPkg = SuCommand.shellQuote(pkg)
@@ -406,9 +384,9 @@ internal class MainActivityOverlayHelper(private val host: Host) {
     }
 
     private fun maybeShowKeepaliveGuide() {
-        val act = host.getActivity()
+        val act = activity
         if (act.isFinishing || act.isDestroyed) return
-        val settingsStore = host.getSettingsStore()
+        val settingsStore = activity.settingsStore
         if (settingsStore.isKeepaliveGuideShown()) return
         SettingsActivity.showKeepaliveGuideDialog(act) {
             settingsStore.setKeepaliveGuideShown(true)

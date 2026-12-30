@@ -10,7 +10,6 @@ import kotlin.math.roundToInt
  * Geometry, cluster offset, and hit-testing calculations for [VirtualKeyboardView].
  */
 internal object VirtualKeyboardLayoutHelper {
-    @JvmStatic
     fun layoutPortraitKeys(
         viewW: Int,
         viewH: Int,
@@ -48,7 +47,6 @@ internal object VirtualKeyboardLayoutHelper {
         return keyHeight
     }
 
-    @JvmStatic
     fun layoutSplitArc(
         host: VirtualKeyboardView,
         viewW: Int,
@@ -261,7 +259,6 @@ internal object VirtualKeyboardLayoutHelper {
         if (r.bottom > bounds.bottom) bounds.bottom = r.bottom.toFloat()
     }
 
-    @JvmStatic
     fun findKeyAt(
         host: VirtualKeyboardView,
         x: Float,
@@ -280,7 +277,6 @@ internal object VirtualKeyboardLayoutHelper {
         return host.keys.firstOrNull { it.rect.contains(ix, iy) }
     }
 
-    @JvmStatic
     fun distanceToRect(r: RectF?, x: Float, y: Float): Float {
         if (r == null || r.isEmpty) return Float.MAX_VALUE
         val dx = maxOf(maxOf(r.left - x, 0f), x - r.right)
@@ -288,7 +284,6 @@ internal object VirtualKeyboardLayoutHelper {
         return hypot(dx.toDouble(), dy.toDouble()).toFloat()
     }
 
-    @JvmStatic
     fun clampHalfOffset(
         current: RectF,
         oldPctX: Float,

@@ -67,7 +67,6 @@ class WayshimHostProvider : ContentProvider() {
         private val pendingHosts = ConcurrentHashMap<String, CompletableFuture<IBinder>>()
         private val pendingClients = ConcurrentHashMap<String, IBinder>()
 
-        @JvmStatic
         fun expectHost(token: String, clientBinder: IBinder): CompletableFuture<IBinder> {
             val future = CompletableFuture<IBinder>()
             pendingClients[token] = clientBinder
@@ -75,7 +74,6 @@ class WayshimHostProvider : ContentProvider() {
             return future
         }
 
-        @JvmStatic
         fun cancelExpectation(token: String) {
             pendingClients.remove(token)
             pendingHosts.remove(token)?.cancel(false)

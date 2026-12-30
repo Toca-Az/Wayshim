@@ -21,22 +21,8 @@ import kotlin.math.roundToInt
 @SuppressLint("ViewConstructor")
 class HudPropertyInspectorView(
     context: Context,
-    private val mCallback: InspectorCallback?
-) : LinearLayout(context), HudInspectorUi.Host {
-
-    interface InspectorCallback {
-        fun onModelChanged(button: HudButton)
-        fun onDeleteRequested(button: HudButton)
-        fun onDuplicateRequested(button: HudButton)
-        fun onPickActionRequested(button: HudButton, targetSlot: Int)
-        fun onGroupAddKeyRequested(group: HudButton)
-        fun onGroupAddExistingRequested(group: HudButton)
-        fun onGroupChildRebindRequested(group: HudButton, child: HudButton)
-        fun onGroupChildDetachRequested(group: HudButton, child: HudButton)
-        fun onGroupChildRemoveRequested(group: HudButton, child: HudButton)
-        fun onCloseRequested()
-        fun onCancelRequested()
-    }
+    private val overlay: HudOverlayView
+) : LinearLayout(context) {
 
     private var mActiveButton: HudButton? = null
     private var mIsProgrammaticChange = false
@@ -58,25 +44,25 @@ class HudPropertyInspectorView(
         initView()
     }
 
-    override fun activeButton(): HudButton? = mActiveButton
-    override fun isProgrammaticChange(): Boolean = mIsProgrammaticChange
+    fun activeButton(): HudButton? = mActiveButton
+    fun isProgrammaticChange(): Boolean = mIsProgrammaticChange
 
-    override fun notifyModelChanged() {
-        mActiveButton?.let { mCallback?.onModelChanged(it) }
+    fun notifyModelChanged() {
+        mActiveButton?.let { overlay.onInspectorModelChanged() }
     }
 
-    override fun onPickAction(slot: Int) {
-        mActiveButton?.let { mCallback?.onPickActionRequested(it, slot) }
+    fun onPickAction(slot: Int) {
+        mActiveButton?.let { overlay.onInspectorPickActionRequested(it, slot) }
     }
 
-    override fun onSliderDragStart() {
+    fun onSliderDragStart() {
         if (alpha > 0.0f) {
             animate().cancel()
             alpha = 0.0f
         }
     }
 
-    override fun onSliderDragEnd() {
+    fun onSliderDragEnd() {
         animate().cancel()
         animate().alpha(1.0f).setDuration(120).start()
     }
@@ -152,16 +138,16 @@ class HudPropertyInspectorView(
             }
         }
         findViewById<Button>(R.id.btn_delete).setOnClickListener {
-            mActiveButton?.let { mCallback?.onDeleteRequested(it) }
+            mActiveButton?.let { overlay.onInspectorDeleteRequested(it) }
         }
         findViewById<Button>(R.id.btn_copy).setOnClickListener {
-            mActiveButton?.let { mCallback?.onDuplicateRequested(it) }
+            mActiveButton?.let { overlay.onInspectorDuplicateRequested(it) }
         }
         findViewById<Button>(R.id.btn_cancel).setOnClickListener {
-            mCallback?.onCancelRequested()
+            overlay.cancelInspectorChanges()
         }
         findViewById<Button>(R.id.btn_done).setOnClickListener {
-            mCallback?.onCloseRequested()
+            overlay.selectButton(null, null)
         }
 
         findViewById<View>(R.id.inspector_resize_handle).setOnTouchListener(object : OnTouchListener {
@@ -292,7 +278,6 @@ class HudPropertyInspectorView(
         private val ROW_2 = arrayOf("A", "S", "D", "F", "G", "H", "J", "K", "L")
         private val ROW_3 = arrayOf("Z", "X", "C", "V", "B", "N", "M")
 
-        @JvmStatic
         fun labelForEvdev(context: Context, keycode: Int): String {
             if (keycode <= 0) return context.getString(R.string.hud_none)
             return when (keycode) {

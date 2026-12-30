@@ -23,7 +23,7 @@ import com.wayshim.consumer.R
 /** Label tab (Text vs Vector Icon, Alignment, Text Color) for [HudPropertyInspectorView]. */
 internal class InspectorLabelTab(
     private val mCtx: Context,
-    private val mHost: HudInspectorUi.Host
+    private val mHost: HudPropertyInspectorView
 ) {
     val view: ScrollView
     private val mPillText: TextView

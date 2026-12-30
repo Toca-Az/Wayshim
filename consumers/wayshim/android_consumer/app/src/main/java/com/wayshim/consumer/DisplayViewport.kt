@@ -183,7 +183,6 @@ class DisplayViewport {
     }
 
     companion object {
-        @JvmStatic
         fun setupFullscreen(act: Activity) {
             act.window.insetsController?.let { ctrl ->
                 ctrl.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
@@ -194,7 +193,6 @@ class DisplayViewport {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
-        @JvmStatic
         fun setupCursorHiding(act: Activity, surfaceView: SurfaceView?) {
             surfaceView?.pointerIcon = PointerIcon.getSystemIcon(act, PointerIcon.TYPE_NULL)
         }

@@ -29,15 +29,6 @@ import com.wayshim.consumer.R
  */
 object HudKeyPickerDialog {
 
-    interface OnActionSelectedListener {
-        fun onActionSelected(action: HudAction, displayLabel: String)
-
-        fun onComboBuilt(context: Context, action: HudAction) {
-            onActionSelected(action, formatComboLabel(context, action))
-        }
-    }
-
-    @JvmStatic
     fun formatComboLabel(context: Context, action: HudAction?): String {
         val keys = action?.comboKeys
         if (keys.isNullOrEmpty()) return context.getString(R.string.hud_none)
@@ -46,9 +37,8 @@ object HudKeyPickerDialog {
 
     internal data class KeyEntry(val label: String, val action: HudAction)
 
-    @JvmStatic
     @JvmOverloads
-    fun show(context: Context, listener: OnActionSelectedListener?, onDismiss: Runnable? = null) {
+    fun show(context: Context, onSelected: ((HudAction, String) -> Unit)?, onDismiss: Runnable? = null) {
         val builder = AlertDialog.Builder(context, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
 
         val root = LinearLayout(context).apply {
@@ -159,7 +149,7 @@ object HudKeyPickerDialog {
             contentContainer.addView(
                 buildKeyGrid(context, filtered) { entry ->
                     dialog.dismiss()
-                    listener?.onActionSelected(entry.action.copy(), entry.label)
+                    onSelected?.invoke(entry.action.copy(), entry.label)
                 },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             )
@@ -182,7 +172,7 @@ object HudKeyPickerDialog {
                 contentContainer.removeAllViews()
                 ComboBuilderView().showInline(context, contentContainer, slotContainer) { combo ->
                     dialog.dismiss()
-                    listener?.onComboBuilt(context, combo)
+                    onSelected?.invoke(combo, formatComboLabel(context, combo))
                 }
             } else {
                 searchInput.visibility = View.VISIBLE

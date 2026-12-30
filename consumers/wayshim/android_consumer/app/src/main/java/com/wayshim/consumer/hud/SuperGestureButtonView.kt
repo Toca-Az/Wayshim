@@ -17,13 +17,8 @@ import kotlin.math.roundToInt
 class SuperGestureButtonView(
     context: Context,
     private val mModel: HudButton,
-    private val mListener: GestureListener?
+    private val mOverlay: HudOverlayView?
 ) : View(context) {
-    interface GestureListener {
-        fun onSingleTap(button: HudButton)
-        fun onLongPress(button: HudButton)
-        fun onSwipe(button: HudButton, direction: Int)
-    }
 
     private val mPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -149,7 +144,7 @@ class SuperGestureButtonView(
                         } else {
                             if (dy > 0) DIR_DOWN else DIR_UP
                         }
-                        mListener?.onSwipe(mModel, dir)
+                        mOverlay?.onSuperGestureSwipe(mModel, dir)
                     }
                 }
                 return true
@@ -161,9 +156,9 @@ class SuperGestureButtonView(
                     val duration = System.currentTimeMillis() - mDownTime
                     if (duration > 450) {
                         if (mModel.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        mListener?.onLongPress(mModel)
+                        mOverlay?.onSuperGestureTap(mModel)
                     } else {
-                        mListener?.onSingleTap(mModel)
+                        mOverlay?.onSuperGestureTap(mModel)
                     }
                 }
                 return true

@@ -33,7 +33,6 @@ object KeyboardWingsDialog {
         val systemCommand: String? = null
     )
 
-    @JvmStatic
     fun show(activity: Activity, onChanged: Runnable?) {
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL

@@ -17,13 +17,8 @@ import kotlin.math.roundToInt
 class TrackpointNubView(
     context: Context,
     private val mModel: HudButton,
-    private val mDispatcher: MotionDispatcher?
+    private val mOverlay: HudOverlayView?
 ) : View(context) {
-    interface MotionDispatcher {
-        fun onPointerMove(dx: Float, dy: Float)
-        fun onPointerClick(button: Int)
-        fun onPointerScroll(dx: Float, dy: Float) {}
-    }
 
     private val mPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var mCenterTouchX = 0f
@@ -128,7 +123,7 @@ class TrackpointNubView(
                 val dist = hypot((x - mCenterTouchX).toDouble(), (y - mCenterTouchY).toDouble())
                 if (event.actionMasked == MotionEvent.ACTION_UP && duration < 250 && dist < 15) {
                     if (mModel.hapticEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    mDispatcher?.onPointerClick(0x110)
+                    mOverlay?.onPointerClick(0x110)
                 }
                 mCurrentOffsetX = 0f
                 mCurrentOffsetY = 0f
@@ -162,7 +157,7 @@ class TrackpointNubView(
     }
 
     private fun dispatchContinuousMotion() {
-        val d = mDispatcher ?: return
+        val d = mOverlay ?: return
         val density = resources.displayMetrics.density
         val deadzone = mModel.trackpointDeadzoneDp * density
         val dist = hypot(mCurrentOffsetX.toDouble(), mCurrentOffsetY.toDouble()).toFloat()

@@ -141,10 +141,8 @@ class AppSettingsStore(context: Context) {
         const val DEFAULT_IMMERSIVE_HUD_TOUCH = true
         const val KEY_IMMERSIVE_AUTO_ENTER = "immersive_auto_enter"
 
-        @JvmStatic
         fun from(context: Context): AppSettingsStore = AppSettingsStore(context)
 
-        @JvmStatic
         fun prefs(context: Context): SharedPreferences =
             (context.applicationContext ?: context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }

@@ -26,7 +26,6 @@ class HudLayout {
     }
 
     companion object {
-        @JvmStatic
         fun fromJSON(obj: JSONObject?): HudLayout {
             if (obj == null) return HudLayout()
             return HudLayout().apply {

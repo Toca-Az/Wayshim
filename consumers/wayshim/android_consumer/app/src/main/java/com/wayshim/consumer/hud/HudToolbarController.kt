@@ -18,25 +18,10 @@ import com.wayshim.consumer.R
 /**
  * Floating editorial toolbar and widget/layout chooser dialogs for [HudOverlayView].
  */
-internal class HudToolbarController(private val mHost: Host) {
-
-    interface Host {
-        fun getContext(): Context
-        fun getActiveLayout(): HudLayout
-        fun getLayoutSlot(): Int
-        fun isEditMode(): Boolean
-        fun isSnapEnabled(): Boolean
-        fun setSnapEnabled(enabled: Boolean)
-        fun saveProfile()
-        fun requestExit()
-        fun switchLayoutSlot(slot: Int)
-        fun onLayoutModified(clearSelection: Boolean)
-        fun onWidgetAdded(b: HudButton)
-        fun hideInspector()
-    }
+internal class HudToolbarController(private val mOverlay: HudOverlayView) {
 
     fun createTopToolbar(): LinearLayout {
-        val ctx = mHost.getContext()
+        val ctx = mOverlay.context
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -46,7 +31,7 @@ internal class HudToolbarController(private val mHost: Host) {
         }
 
         addTool(bar, ctx.getString(R.string.hud_overlay_toolbar_save), HudVectorIcons.ICON_SAVE, false) {
-            mHost.saveProfile()
+            mOverlay.saveProfile()
         }
         addTool(bar, ctx.getString(R.string.hud_overlay_toolbar_add), HudVectorIcons.ICON_ADD, true) {
             showAddWidgetChooser()
@@ -54,11 +39,11 @@ internal class HudToolbarController(private val mHost: Host) {
 
         val btnSnap = addTool(bar, ctx.getString(R.string.hud_editor_snap), HudVectorIcons.ICON_SNAP, true, null)
         btnSnap.setOnClickListener {
-            val next = !mHost.isSnapEnabled()
-            mHost.setSnapEnabled(next)
+            val next = !mOverlay.mSnapEnabled
+            mOverlay.mSnapEnabled = next
             btnSnap.invalidate()
             EditorialUi.showToast(
-                mHost.getContext(),
+                mOverlay.context,
                 if (next) R.string.hud_editor_snap_on else R.string.hud_editor_snap_off
             )
         }
@@ -67,14 +52,14 @@ internal class HudToolbarController(private val mHost: Host) {
             showLayoutOptionsChooser()
         }
         addTool(bar, ctx.getString(R.string.hud_overlay_toolbar_exit), HudVectorIcons.ICON_EXIT, true) {
-            mHost.requestExit()
+            mOverlay.requestExit()
         }
 
         return bar
     }
 
     fun createToolButtonLayoutParams(hasLeftMargin: Boolean): LinearLayout.LayoutParams {
-        val isLandscape = mHost.getContext().resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val isLandscape = mOverlay.context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         return LinearLayout.LayoutParams(dp(36), dp(32)).apply {
             if (hasLeftMargin) leftMargin = dp(if (isLandscape) 6 else 5)
         }
@@ -94,7 +79,7 @@ internal class HudToolbarController(private val mHost: Host) {
     }
 
     private fun showLayoutOptionsChooser() {
-        val ctx = mHost.getContext()
+        val ctx = mOverlay.context
         val isLandscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         val root = LayoutInflater.from(ctx).inflate(R.layout.dialog_hud_layout_options, null) as LinearLayout
@@ -111,13 +96,13 @@ internal class HudToolbarController(private val mHost: Host) {
             val sb = EditorialUi.createCompactButton(
                 ctx,
                 ctx.getString(R.string.hud_editor_layout_number, s + 1),
-                if (mHost.getLayoutSlot() == s) R.style.EditorialButtonPrimary else R.style.EditorialButtonSecondary
+                if (mOverlay.mLayoutSlot == s) R.style.EditorialButtonPrimary else R.style.EditorialButtonSecondary
             ).apply {
                 setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
                 textSize = 12f
                 setOnClickListener {
                     dialog.dismiss()
-                    mHost.switchLayoutSlot(s)
+                    mOverlay.switchLayoutSlot(s)
                 }
             }
             slotRow.addView(sb, LinearLayout.LayoutParams(0, dp(38), 1f).apply {
@@ -134,11 +119,11 @@ internal class HudToolbarController(private val mHost: Host) {
             R.string.hud_editor_portrait_layout
         ) {
             dialog.dismiss()
-            val dst = mHost.getActiveLayout()
+            val dst = mOverlay.getActiveLayout()
             dst.floatingButtons.clear()
             val preset = HudLayoutProfile.createDefaultPortraitLayout()
             for (b in preset.floatingButtons) dst.floatingButtons.add(b.duplicate())
-            mHost.onLayoutModified(true)
+            mOverlay.onToolbarLayoutModified()
             EditorialUi.showToast(ctx, R.string.hud_overlay_user_portrait_layout_loaded)
         }
 
@@ -149,19 +134,19 @@ internal class HudToolbarController(private val mHost: Host) {
             R.string.hud_editor_clear_layout
         ) {
             dialog.dismiss()
-            mHost.getActiveLayout().floatingButtons.clear()
-            mHost.onLayoutModified(true)
+            mOverlay.getActiveLayout().floatingButtons.clear()
+            mOverlay.onToolbarLayoutModified()
             EditorialUi.showToast(ctx, R.string.hud_overlay_layout_cleared)
         }
         EditorialUi.addSectionEndRule(presetsBody)
 
-        mHost.hideInspector()
+        mOverlay.hideInspector()
         dialog.show()
         dialog.window?.setLayout(dp(if (isLandscape) 460 else 350), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showAddWidgetChooser() {
-        val ctx = mHost.getContext()
+        val ctx = mOverlay.context
         val root = LayoutInflater.from(ctx).inflate(R.layout.dialog_hud_add_widget, null) as LinearLayout
         val row1 = root.findViewById<LinearLayout>(R.id.widget_row_1)
         val row2 = root.findViewById<LinearLayout>(R.id.widget_row_2)
@@ -172,7 +157,7 @@ internal class HudToolbarController(private val mHost: Host) {
         fun addCard(row: LinearLayout, titleRes: Int, subRes: Int, kind: HudButton.WidgetKind, hasLeftMargin: Boolean) {
             val card = createWidgetChoiceCard(ctx, ctx.getString(titleRes), ctx.getString(subRes)) {
                 dialog.dismiss()
-                if (mHost.isEditMode()) addWidgetOfKind(kind)
+                if (mOverlay.mIsEditMode) addWidgetOfKind(kind)
             }
             row.addView(card, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
                 if (hasLeftMargin) leftMargin = dp(8)
@@ -221,7 +206,7 @@ internal class HudToolbarController(private val mHost: Host) {
     }
 
     private fun addWidgetOfKind(kind: HudButton.WidgetKind) {
-        val ctx = mHost.getContext()
+        val ctx = mOverlay.context
         val b = HudButton().apply {
             when (kind) {
                 HudButton.WidgetKind.KEY -> {
@@ -290,12 +275,12 @@ internal class HudToolbarController(private val mHost: Host) {
             }
         }
         avoidOverlap(b)
-        mHost.getActiveLayout().floatingButtons.add(b)
-        mHost.onWidgetAdded(b)
+        mOverlay.getActiveLayout().floatingButtons.add(b)
+        mOverlay.onToolbarWidgetAdded(b)
     }
 
     private fun avoidOverlap(widget: HudButton) {
-        val layout = mHost.getActiveLayout()
+        val layout = mOverlay.getActiveLayout()
         val step = 0.09f
         repeat(30) {
             val clash = layout.floatingButtons.any { other ->
@@ -313,7 +298,7 @@ internal class HudToolbarController(private val mHost: Host) {
     }
 
     private fun createToolButton(label: String, iconId: String?): View {
-        val ctx = mHost.getContext()
+        val ctx = mOverlay.context
         if (iconId.isNullOrEmpty()) {
             return EditorialUi.createCompactButton(ctx, label, R.style.EditorialButtonSecondary).apply {
                 textSize = 11f
@@ -339,7 +324,7 @@ internal class HudToolbarController(private val mHost: Host) {
 
                 if (HudVectorIcons.ICON_SNAP == iconId) {
                     mPaint.style = Paint.Style.FILL
-                    mPaint.color = if (mHost.isSnapEnabled()) violet else rule
+                    mPaint.color = if (mOverlay.mSnapEnabled) violet else rule
                     canvas.drawRect(
                         width - 7f * density, 3f * density,
                         width - 3f * density, 7f * density, mPaint
@@ -354,10 +339,9 @@ internal class HudToolbarController(private val mHost: Host) {
         }
     }
 
-    private fun dp(valDp: Int): Int = EditorialUi.dp(mHost.getContext(), valDp.toFloat())
+    private fun dp(valDp: Int): Int = EditorialUi.dp(mOverlay.context, valDp.toFloat())
 
     companion object {
-        @JvmStatic
         fun updateToolbarButtonIcon(buttonView: View?, newIconId: String, contentDescription: String) {
             buttonView ?: return
             buttonView.contentDescription = contentDescription

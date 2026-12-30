@@ -21,11 +21,6 @@ class Native {
         fun onPointerConstraintChanged(active: Boolean)
     }
 
-    interface ClipboardCallbacks {
-        fun nativeClipListening(enable: Boolean)
-        fun nativeSetClipboardUtf8(utf8: ByteArray?)
-    }
-
     interface PipelineCallbacks {
         fun onHudTouch(
             action: Int,
@@ -203,7 +198,7 @@ class Native {
         val id = snapshotSessionId()
         if (id == 0L) return
         val targets = WayshimHostClient.getTargets(hostGeneration, id)
-        targets.clipboardTarget = clipboardTarget as? ClipboardCallbacks
+        targets.clipboardTarget = clipboardTarget as? Clipboard
         targets.activityTarget = activityTarget as? ActivityCallbacks
         transactVoid(WayshimHostBridge.TX_START, false) { p ->
             WayshimHostBridge.writeSurface(p, surface)
@@ -512,7 +507,6 @@ class Native {
         private var appContext: Context? = null
         private val nextTransferId = AtomicLong(1L)
 
-        @JvmStatic
         @JvmOverloads
         fun initHostContext(context: Context?, onHostReady: Runnable? = null) {
             val app = context?.applicationContext

@@ -29,11 +29,9 @@ import kotlin.math.roundToInt
  * and configuration dialogs.
  */
 object EditorialUi {
-    @JvmStatic
     fun dp(ctx: Context, dp: Float): Int =
         (dp * ctx.resources.displayMetrics.density).roundToInt()
 
-    @JvmStatic
     fun addSectionHeader(root: LinearLayout, titleRes: Int, indexLabel: String, primary: Boolean) {
         val ctx = root.context
         val v = LayoutInflater.from(ctx).inflate(R.layout.item_editorial_section, root, false)
@@ -44,7 +42,6 @@ object EditorialUi {
         root.addView(v)
     }
 
-    @JvmStatic
     fun addSectionEndRule(root: LinearLayout) {
         val ctx = root.context
         val rule = View(ctx).apply {
@@ -56,7 +53,6 @@ object EditorialUi {
         root.addView(rule)
     }
 
-    @JvmStatic
     fun addRow(root: LinearLayout, title: CharSequence, desc: CharSequence?, control: View?): View {
         val ctx = root.context
         val row = LayoutInflater.from(ctx).inflate(R.layout.item_editorial_row, root, false)
@@ -72,7 +68,6 @@ object EditorialUi {
         return row
     }
 
-    @JvmStatic
     fun createSwitch(
         ctx: Context,
         checked: Boolean,
@@ -87,7 +82,6 @@ object EditorialUi {
         if (listener != null) setOnCheckedChangeListener(listener)
     }
 
-    @JvmStatic
     fun addSwitchRow(
         root: LinearLayout,
         labelRes: Int,
@@ -101,7 +95,6 @@ object EditorialUi {
         row.setOnClickListener { sw.toggle() }
     }
 
-    @JvmStatic
     fun addPrefSwitchRow(
         root: LinearLayout,
         store: AppSettingsStore,
@@ -115,7 +108,6 @@ object EditorialUi {
         }
     }
 
-    @JvmStatic
     @JvmOverloads
     fun createSpinner(
         ctx: Context,
@@ -142,7 +134,6 @@ object EditorialUi {
         }
     }
 
-    @JvmStatic
     fun addSpinnerRow(
         root: LinearLayout,
         labelRes: Int,
@@ -156,7 +147,6 @@ object EditorialUi {
         addRow(root, ctx.getString(labelRes), hintRes?.let { ctx.getString(it) }, sp)
     }
 
-    @JvmStatic
     fun createTextAction(
         ctx: Context,
         text: CharSequence,
@@ -170,7 +160,6 @@ object EditorialUi {
         if (onClick != null) setOnClickListener(onClick)
     }
 
-    @JvmStatic
     fun addTextActionRow(
         root: LinearLayout,
         titleRes: Int,
@@ -184,14 +173,12 @@ object EditorialUi {
         row.setOnClickListener(onClick)
     }
 
-    @JvmStatic
     fun createCompactButton(ctx: Context, text: CharSequence, styleRes: Int): Button =
         Button(ContextThemeWrapper(ctx, styleRes), null, 0, styleRes).apply {
             this.text = text
             stateListAnimator = null
         }
 
-    @JvmStatic
     fun addCompactButtonRow(
         root: LinearLayout,
         titleRes: Int,
@@ -207,7 +194,6 @@ object EditorialUi {
         addRow(root, ctx.getString(titleRes), descRes?.let { ctx.getString(it) }, b)
     }
 
-    @JvmStatic
     fun addFloatSliderRow(
         root: LinearLayout,
         store: AppSettingsStore,
@@ -246,7 +232,6 @@ object EditorialUi {
         root.addView(row)
     }
 
-    @JvmStatic
     fun addAccordion(
         root: LinearLayout,
         titleRes: Int,
@@ -292,7 +277,6 @@ object EditorialUi {
         return body
     }
 
-    @JvmStatic
     fun showDialog(ctx: Context, content: View, maxWidthDp: Int, maxHeightDp: Int): AlertDialog {
         val dialog = AlertDialog.Builder(ctx).setView(content).create()
         dialog.show()
@@ -308,7 +292,6 @@ object EditorialUi {
         return dialog
     }
 
-    @JvmStatic
     fun showListDialog(
         ctx: Context,
         titleRes: Int,
@@ -363,13 +346,11 @@ object EditorialUi {
 
     private const val EDITORIAL_TOAST_TAG = "wayshim_editorial_toast"
 
-    @JvmStatic
     fun showToast(ctx: Context?, stringRes: Int) {
         if (ctx == null) return
         showToast(ctx, ctx.getString(stringRes))
     }
 
-    @JvmStatic
     fun showToast(ctx: Context?, message: CharSequence?) {
         if (ctx == null || message == null) return
         val activity = findActivity(ctx)

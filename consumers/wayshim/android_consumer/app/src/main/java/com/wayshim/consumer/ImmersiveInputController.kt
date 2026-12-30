@@ -284,7 +284,6 @@ internal class ImmersiveInputController {
         private const val KEY_CODE_LIMIT = 0x300
         private const val TOGGLE_SUPPRESS_MS = 2000L
 
-        @JvmStatic
         fun resolveEventEvdevCode(keyCode: Int, scanCode: Int): Int {
             if (keyCode > 0 && KeyResolver.shouldPreferMappedKey(keyCode)) {
                 val mapped = KeyCodeMapper.getScanCode(keyCode)

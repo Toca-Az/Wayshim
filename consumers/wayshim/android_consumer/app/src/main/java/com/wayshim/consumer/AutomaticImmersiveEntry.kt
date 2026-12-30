@@ -28,7 +28,6 @@ internal class AutomaticImmersiveEntry {
         // next scan, Android device publication, and previous-helper cleanup too.
         private const val WAIT_MS = 45_000L
 
-        @JvmStatic
         fun enabledFor(
             immersiveEnabled: Boolean,
             autoEnabled: Boolean,

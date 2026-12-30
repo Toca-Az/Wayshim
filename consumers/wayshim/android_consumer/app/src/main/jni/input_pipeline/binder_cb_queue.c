@@ -106,13 +106,11 @@ static void *cb_worker(void *arg)
         pthread_mutex_lock(&q->lock);
         while (!q->stop_requested &&
                !q->pending_hud_cancel_all &&
-               !q->has_state_snapshot &&
                q->active_count == 0) {
             pthread_cond_wait(&q->cond, &q->lock);
         }
         if (q->stop_requested &&
             !q->pending_hud_cancel_all &&
-            !q->has_state_snapshot &&
             q->active_count == 0) {
             pthread_mutex_unlock(&q->lock);
             break;
@@ -299,17 +297,6 @@ bool ip_cb_queue_push_shortcut(ip_cb_queue_t *q, uint16_t keycode)
     return true;
 }
 
-void ip_cb_queue_push_input_state(ip_cb_queue_t *q, const ip_cb_input_state_t *state)
-{
-    if (!q || !state)
-        return;
-    pthread_mutex_lock(&q->lock);
-    q->latest_state_snapshot = *state;
-    q->has_state_snapshot = true;
-    pthread_cond_signal(&q->cond);
-    pthread_mutex_unlock(&q->lock);
-}
-
 void ip_cb_queue_trigger_cancel_all(ip_cb_queue_t *q)
 {
     if (!q)
@@ -338,8 +325,6 @@ size_t ip_cb_queue_drain_once(ip_cb_queue_t *q)
     for (;;) {
         bool do_cancel = false;
         uint64_t cancel_gen = 0;
-        bool do_state = false;
-        ip_cb_input_state_t st;
         bool do_item = false;
         ip_cb_event_t item;
         ip_cb_sink_t sink;
@@ -350,10 +335,6 @@ size_t ip_cb_queue_drain_once(ip_cb_queue_t *q)
             do_cancel = true;
             cancel_gen = q->cancel_generation;
             q->pending_hud_cancel_all = false;
-        } else if (q->has_state_snapshot) {
-            do_state = true;
-            st = q->latest_state_snapshot;
-            q->has_state_snapshot = false;
         } else if (q->active_count > 0) {
             skip_leading_tombstones_locked(q);
             if (q->head != q->tail && q->ring[q->head].type != IP_CB_EV_TOMBSTONE) {
@@ -369,13 +350,11 @@ size_t ip_cb_queue_drain_once(ip_cb_queue_t *q)
         }
         pthread_mutex_unlock(&q->lock);
 
-        if (!do_cancel && !do_state && !do_item)
+        if (!do_cancel && !do_item)
             break;
 
         if (do_cancel && sink.on_hud_cancel_all) {
             sink.on_hud_cancel_all(sink.userdata, cancel_gen);
-        } else if (do_state && sink.on_input_state) {
-            sink.on_input_state(sink.userdata, &st);
         } else if (do_item) {
             if (item.type == IP_CB_EV_HUD_TOUCH && sink.on_hud_touch) {
                 sink.on_hud_touch(sink.userdata,

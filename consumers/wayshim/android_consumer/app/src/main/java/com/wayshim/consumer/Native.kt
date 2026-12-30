@@ -35,7 +35,6 @@ class Native {
 
         fun onHudCancelAll(cancelGeneration: Long)
         fun onLocalShortcut(keycode: Int)
-        fun onNativeInputState(state: Int, targetId: Long, surfaceEpoch: Long, layoutVersion: Long) {}
     }
 
     private val stateLock = Any()

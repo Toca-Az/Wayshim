@@ -21,8 +21,6 @@ struct test_cb_log {
     uint64_t last_cancel_gen;
     int shortcut_count;
     uint16_t shortcuts[64];
-    int state_count;
-    ip_cb_input_state_t last_state;
 };
 
 static void reset_log(struct test_cb_log *log)
@@ -32,7 +30,6 @@ static void reset_log(struct test_cb_log *log)
     log->cancel_all_count = 0;
     log->last_cancel_gen = 0;
     log->shortcut_count = 0;
-    log->state_count = 0;
     pthread_mutex_unlock(&log->mtx);
 }
 
@@ -69,15 +66,6 @@ static void on_shortcut(void *ud, uint16_t keycode)
     pthread_mutex_unlock(&log->mtx);
 }
 
-static void on_state(void *ud, const ip_cb_input_state_t *st)
-{
-    struct test_cb_log *log = (struct test_cb_log *)ud;
-    pthread_mutex_lock(&log->mtx);
-    log->state_count++;
-    log->last_state = *st;
-    pthread_mutex_unlock(&log->mtx);
-}
-
 static void test_fifo_causality_and_move_coalescing_boundary(void)
 {
     struct test_cb_log log = { .mtx = PTHREAD_MUTEX_INITIALIZER };
@@ -85,7 +73,6 @@ static void test_fifo_causality_and_move_coalescing_boundary(void)
         .on_hud_touch = on_hud,
         .on_hud_cancel_all = on_cancel_all,
         .on_local_shortcut = on_shortcut,
-        .on_input_state = on_state,
         .userdata = &log,
     };
     ip_cb_queue_t q;
@@ -128,7 +115,6 @@ static void test_normal_limit_down_rejection_and_reserved_up(void)
         .on_hud_touch = on_hud,
         .on_hud_cancel_all = on_cancel_all,
         .on_local_shortcut = on_shortcut,
-        .on_input_state = on_state,
         .userdata = &log,
     };
     ip_cb_queue_t q;
@@ -167,7 +153,6 @@ static void test_cancel_all_generation_barrier_preserves_shortcuts(void)
         .on_hud_touch = on_hud,
         .on_hud_cancel_all = on_cancel_all,
         .on_local_shortcut = on_shortcut,
-        .on_input_state = on_state,
         .userdata = &log,
     };
     ip_cb_queue_t q;
@@ -222,7 +207,6 @@ static void test_multithreaded_saturation_and_clean_stop(void)
         .on_hud_touch = on_hud,
         .on_hud_cancel_all = on_cancel_all,
         .on_local_shortcut = on_shortcut,
-        .on_input_state = on_state,
         .userdata = &log,
     };
     ip_cb_queue_t q;

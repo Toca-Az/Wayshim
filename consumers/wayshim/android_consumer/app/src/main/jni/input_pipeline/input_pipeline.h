@@ -351,16 +351,8 @@ void ip_router_map_coords(const ip_viewport_t *vp,
 typedef enum ip_cb_event_type {
     IP_CB_EV_TOMBSTONE = 0,
     IP_CB_EV_HUD_TOUCH = 1,
-    IP_CB_EV_LOCAL_SHORTCUT = 2,
-    IP_CB_EV_INPUT_STATE = 3
+    IP_CB_EV_LOCAL_SHORTCUT = 2
 } ip_cb_event_type_t;
-
-typedef struct ip_cb_input_state {
-    ip_target_state_t state;
-    uint64_t target_id;
-    uint64_t surface_epoch;
-    uint64_t layout_version;
-} ip_cb_input_state_t;
 
 typedef struct ip_cb_event {
     ip_cb_event_type_t type;
@@ -373,7 +365,6 @@ typedef struct ip_cb_event {
         struct {
             uint16_t keycode;
         } shortcut;
-        ip_cb_input_state_t state;
     } u;
 } ip_cb_event_t;
 
@@ -384,7 +375,6 @@ typedef struct ip_cb_sink {
                          uint64_t stream_generation);
     void (*on_hud_cancel_all)(void *userdata, uint64_t cancel_generation);
     void (*on_local_shortcut)(void *userdata, uint16_t keycode);
-    void (*on_input_state)(void *userdata, const ip_cb_input_state_t *state);
     void *userdata;
 } ip_cb_sink_t;
 
@@ -405,9 +395,6 @@ typedef struct ip_cb_queue {
     bool pending_hud_cancel_all;
     uint64_t cancel_generation;
 
-    bool has_state_snapshot;
-    ip_cb_input_state_t latest_state_snapshot;
-
     uint32_t next_pointer_seq[IP_MAX_DEVICES * IP_MAX_HW_SLOTS];
     ip_cb_sink_t sink;
 } ip_cb_queue_t;
@@ -419,7 +406,6 @@ void ip_cb_queue_stop(ip_cb_queue_t *q);
 
 bool ip_cb_queue_push_hud_touch(ip_cb_queue_t *q, const ip_hud_touch_event_t *ev);
 bool ip_cb_queue_push_shortcut(ip_cb_queue_t *q, uint16_t keycode);
-void ip_cb_queue_push_input_state(ip_cb_queue_t *q, const ip_cb_input_state_t *state);
 void ip_cb_queue_trigger_cancel_all(ip_cb_queue_t *q);
 void ip_cb_queue_on_binder_death(ip_cb_queue_t *q);
 size_t ip_cb_queue_drain_once(ip_cb_queue_t *q);

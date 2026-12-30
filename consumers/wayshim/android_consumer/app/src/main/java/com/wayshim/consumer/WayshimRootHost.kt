@@ -331,22 +331,6 @@ class WayshimRootHost internal constructor(
                 it.writeInt(keycode)
             }
         }
-
-        @Suppress("unused")
-        fun onNativeInputState(
-            sessionId: Long,
-            state: Int,
-            targetId: Long,
-            surfaceEpoch: Long,
-            layoutVersion: Long
-        ) {
-            sendCallback(sessionId, WayshimHostBridge.CB_NATIVE_INPUT_STATE) { p ->
-                p.writeInt(state)
-                p.writeLong(targetId)
-                p.writeLong(surfaceEpoch)
-                p.writeLong(layoutVersion)
-            }
-        }
     }
 
     private inner class HostBinder : Binder() {

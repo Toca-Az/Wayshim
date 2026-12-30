@@ -203,14 +203,13 @@ class WayshimHostBridgeTest {
             WayshimHostBridge.CB_CLIP_UTF8_CHUNK,
             WayshimHostBridge.CB_HUD_TOUCH,
             WayshimHostBridge.CB_HUD_TOUCH_CANCEL,
-            WayshimHostBridge.CB_LOCAL_SHORTCUT,
-            WayshimHostBridge.CB_NATIVE_INPUT_STATE
+            WayshimHostBridge.CB_LOCAL_SHORTCUT
         )
         val seen = HashSet<Int>()
         for (code in codes) {
             assertTrue("Duplicate CB code: $code", seen.add(code))
         }
-        assertEquals(11, seen.size)
+        assertEquals(10, seen.size)
     }
 
     @Test

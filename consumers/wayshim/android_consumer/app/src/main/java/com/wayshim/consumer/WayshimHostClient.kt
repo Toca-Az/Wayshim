@@ -299,14 +299,6 @@ internal object WayshimHostClient {
                     targets.pipelineTarget?.onLocalShortcut(keycode)
                     return true
                 }
-                WayshimHostBridge.CB_NATIVE_INPUT_STATE -> {
-                    val state = data.readInt()
-                    val targetId = data.readLong()
-                    val surfaceEpoch = data.readLong()
-                    val layoutVersion = data.readLong()
-                    targets.pipelineTarget?.onNativeInputState(state, targetId, surfaceEpoch, layoutVersion)
-                    return true
-                }
                 else -> return super.onTransact(code, data, reply, flags)
             }
         }

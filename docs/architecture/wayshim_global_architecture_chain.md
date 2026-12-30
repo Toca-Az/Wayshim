@@ -1,7 +1,7 @@
 # Wayshim 全局架构与数据流总链路说明
 
 > **基线版本**：`71cdb7b`（Phase 3-C `ACCEPTED / FROZEN`）  
-> **配套竖版总图**：[wayshim_global_architecture_portrait.svg](wayshim_global_architecture_portrait.svg) / [wayshim_global_architecture_portrait.png](wayshim_global_architecture_portrait.png)  
+> **配套竖版总图**：[wayshim_global_architecture_portrait.svg](wayshim_global_architecture_portrait.svg)  
 > **状态标注约定**：`VERIFIED`（源码已直接核实完整链路）、`PARTIAL`（部分实现、预留路径或特定硬件待验）、`UNVERIFIED`（无法从当前仓库源码直接确认）。
 
 ---
@@ -54,15 +54,14 @@
 
 ---
 
-### C. 输入处理链路 (`VERIFIED` / `CB_NATIVE_INPUT_STATE` 为 `PARTIAL`)
+### C. 输入处理链路 (`VERIFIED`)
 
 #### 1. Path A：Root Native Input Pipeline（独占外设）
-- **启动**：`ImmersiveInputController` → `Native.startNativeInputPipeline()` → `TX_PIPELINE_START` → `native_input_jni.c` → `ip_coord_start()`（`input_pipeline_coord.c`）。当 `grabTouch=true` 时，`WayshimRootHost` 同步拉起 `GamepadInputLease`（`--device-id` 禁用 Android `InputReader`，1.5s `'H'` 心跳保活），容器直接读取 `/dev/input/event*` 防双发。
+- **启动**：`ImmersiveInputController` → `Native.startNativeInputPipeline()` → `TX_PIPELINE_START` → `native_input_jni.c` → `ip_coord_start()`（`input_pipeline_coord.c`）。当 `grabTouch=true` 时，`WayshimRootHost` 同步拉起 `GamepadInputLease`（`--device-id` 禁用 Android `InputReader`，阻塞 `Os.poll` 监听控制管道保活，零轮询），容器直接读取 `/dev/input/event*` 防双发。
 - **采集与解码**：`evdev_device_mgr.c`（`inotify` 热插拔 + `epoll` 零轮询，最多 32 设备，`EVIOCGRAB`）→ `evdev_decoder.c`（`Protocol A/B` 16 槽位触控、`SYN_DROPPED` 全量按键与 MT 槽位状态恢复、EMA 指针加速）。
 - **路由与 Epoch 隔离**：`input_router.c`（状态机 `IP_TARGET_NONE / READY / DRAINING`）根据 `ip_viewport` 与 HUD 矩形分流：
   - **投递容器（`IP_OWN_CORE`）**：经 `wayland_input_adapter.c` → `consumer_state_post_input_if_epoch()`（在 `s->input_lock` 下核对 `s->wc_core && s->window_attached && s->surface_epoch == expected_epoch`）→ `wc_post_input()` → `wayland_core/src/wayland/seat.cpp` / `tablet.cpp`。
   - **回传 App HUD / 快捷键（`IP_OWN_APP`）**：经 `binder_cb_queue.c`（MOVE 合并与 `cancel_all` 代际屏障）→ `binder_cb_thread` → `InputPipelineCallbackTarget` → `CB_HUD_TOUCH` / `CB_LOCAL_SHORTCUT` → `HudTouchEventAssembler` 重组为 Android `MotionEvent` 分发至 `HudOverlayView`。
-  - **部分实现标注 (`PARTIAL`)**：`CB_NATIVE_INPUT_STATE` 由 `input_pipeline_coord.c` 发送，但 `MainActivity.pipelineCallbacks` 未覆写，仅落入 `Native.PipelineCallbacks` 的空 `default` 方法。
 
 #### 2. Path B：Android Framework 兼容输入
 - `MainActivityOverlayHelper` 根 `FrameLayout` 与 `MainActivity` 拦截 `MotionEvent` / `KeyEvent` → `InputBridgeController`（`Touchpad`、`TouchLedger.BatchBuffer`、`TabletBridge` + `TabletInput`）、`CapturedPointerController`（`PointerCapture` 与 `captureMouseForced`）、`KeyInputDispatcher`（`LocalShortcuts`、`KeyboardKeyPolicy`、`KeyCodeMapper`）→ `Native.sendTouchBatch`（64 分片）/ `sendKey` / `sendMouse*` / `sendTabletSample` → Binder `TX_SEND_*` → `native_input_jni.c` → `wc_post_input_locked()` → `seat.cpp` / `tablet.cpp`。
@@ -90,8 +89,7 @@
 | `Native.configure` 严格 Socket 校验与固定 SDR 输出 | `VERIFIED` | `DisplaySessionService.java`, `native_consumer.c`, `socket_utils.h` |
 | `wayland_core` 单 `wl_event_loop`、SPSC `cmd_ring`、`UniqueFd`、Vulkan/SHM/DMA-BUF 导入 | `VERIFIED` | `event_loop.cpp`, `core_state.hpp`, `vk_renderer.cpp`, `vk_dmabuf_ahb.cpp` |
 | Root Native Input Pipeline (`evdev` + `SYN_DROPPED` + `Epoch` + `HUD` 回传) & Path B | `VERIFIED` | `input_pipeline_coord.c`, `input_pipeline/*`, `InputBridgeController.java` |
-| `Audio` / `Clipboard` / App 进程内 `Camera2` NDK 桥接 | `VERIFIED` | `native_audio.c`, `clipboard_bridge.c`, `CameraServices.java`, `camera_*.c` |
-| `CB_NATIVE_INPUT_STATE` 状态回调消费 | `PARTIAL` | `input_pipeline_coord.c` 发送，`Native.PipelineCallbacks.onNativeInputState()` 为空 `default` 实现 |
+| `Audio` / `Clipboard` / App 进程内 `Camera2` NDK 桥接 | `VERIFIED` | `native_audio.c`, `clipboard_bridge.c`, `CameraServices.kt`, `camera_*.c` |
 | 非 Adreno GPU（Mali / Exynos）AHB Direct Scanout | `PARTIAL` | `vk_scanout.cpp` 已实现，`AGENTS.md` 标注待跨硬件真机验证 |
 | `camera_service.c` `LocalTransport` 挂载 `wc_watch_fd` 路径 | `PARTIAL` | `camera_service.c` 预留 `g_cam.core`，RootHost 模式下固定使用 App 进程独立 `epoll` 线程 |
 | EGL 渲染后端 | **不存在** | 全仓无 EGL 后端，`WC_ERR_EGL` 仅为 `wayland_core.h` 历史枚举名 |

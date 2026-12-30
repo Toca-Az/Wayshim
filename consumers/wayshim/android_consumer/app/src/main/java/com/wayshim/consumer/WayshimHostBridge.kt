@@ -28,7 +28,6 @@ internal object WayshimHostBridge {
     const val CB_HUD_TOUCH = IBinder.FIRST_CALL_TRANSACTION + 8
     const val CB_HUD_TOUCH_CANCEL = IBinder.FIRST_CALL_TRANSACTION + 9
     const val CB_LOCAL_SHORTCUT = IBinder.FIRST_CALL_TRANSACTION + 10
-    const val CB_NATIVE_INPUT_STATE = IBinder.FIRST_CALL_TRANSACTION + 11
 
     // Client (App) -> Host calls
     const val TX_PING = IBinder.FIRST_CALL_TRANSACTION + 1

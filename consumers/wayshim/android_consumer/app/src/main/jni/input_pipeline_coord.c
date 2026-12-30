@@ -54,7 +54,6 @@ static struct {
     jmethodID mid_hud_touch;
     jmethodID mid_hud_cancel;
     jmethodID mid_local_shortcut;
-    jmethodID mid_input_state;
 } g_coord = {
     .lock = PTHREAD_MUTEX_INITIALIZER,
     .hotplug_wake_pipe = {-1, -1},
@@ -200,37 +199,6 @@ static void cb_sink_local_shortcut(void *userdata, uint16_t keycode)
 
     if (target && mid && sid != 0) {
         (*env)->CallVoidMethod(env, target, mid, (jlong)sid, (jint)keycode);
-        if ((*env)->ExceptionCheck(env))
-            (*env)->ExceptionClear(env);
-    }
-    if (target)
-        (*env)->DeleteLocalRef(env, target);
-    coord_detach_jni(did_attach);
-}
-
-static void cb_sink_input_state(void *userdata, const ip_cb_input_state_t *state)
-{
-    (void)userdata;
-    if (!state)
-        return;
-    JNIEnv *env = NULL;
-    bool did_attach = false;
-    if (!coord_attach_jni(&env, &did_attach))
-        return;
-
-    pthread_mutex_lock(&g_coord.lock);
-    jobject target = g_coord.cb_target ? (*env)->NewLocalRef(env, g_coord.cb_target) : NULL;
-    jmethodID mid = g_coord.mid_input_state;
-    uint64_t sid = g_coord.active_session_id;
-    pthread_mutex_unlock(&g_coord.lock);
-
-    if (target && mid && sid != 0) {
-        (*env)->CallVoidMethod(env, target, mid,
-                               (jlong)sid,
-                               (jint)state->state,
-                               (jlong)state->target_id,
-                               (jlong)state->surface_epoch,
-                               (jlong)state->layout_version);
         if ((*env)->ExceptionCheck(env))
             (*env)->ExceptionClear(env);
     }
@@ -547,7 +515,6 @@ static void init_coord_once_locked(void)
     cbs.on_hud_touch = cb_sink_hud_touch;
     cbs.on_hud_cancel_all = cb_sink_hud_cancel_all;
     cbs.on_local_shortcut = cb_sink_local_shortcut;
-    cbs.on_input_state = cb_sink_input_state;
     ip_cb_queue_init(&g_coord.cb_queue, &cbs);
 
     ip_dev_mgr_init(&g_coord.dev_mgr, &g_coord.router, NULL);
@@ -596,12 +563,6 @@ bool ip_coord_start(JNIEnv *env,
             if ((*env)->ExceptionCheck(env)) {
                 (*env)->ExceptionClear(env);
                 g_coord.mid_local_shortcut = NULL;
-            }
-            g_coord.mid_input_state = (*env)->GetMethodID(
-                env, cls, "onNativeInputState", "(JIJJJ)V");
-            if ((*env)->ExceptionCheck(env)) {
-                (*env)->ExceptionClear(env);
-                g_coord.mid_input_state = NULL;
             }
             (*env)->DeleteLocalRef(env, cls);
         }

@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **进程 1：Android App 进程** (`com.wayshim.wayland`) | 非特权 `u0_a*` / **Kotlin**（及 `CameraServices` 加载的 C11 NDK 相机线程） | Activity/Surface 宿主、HUD/虚拟键盘/触控板 UI、Settings (`AppSettingsStore`)、Path B 输入转发、Camera2 NDK 采集、`ClipboardManager` 桥接。 |
 | **进程 2：特权 Root Host** (`WayshimRootHost`) | `su + app_process` (`uid=0`) / **Kotlin + JNI + C11 + C++20** | 跨进程 Binder 服务端 (`HostBinder`)、接收容器 `SCM_RIGHTS` FD、运行 `libwayland_core.so`、Vulkan/AHB/ASurfaceControl 渲染输出、Root Native Input Pipeline (`evdev`)、`native_audio`、`clipboard_bridge`。 |
-| **进程 3：Linux 容器** (`Debian13Base` 等) | 容器内 `root` / 用户态 | 运行 `wayshim-wayland-proxy`、Wayland/Xwayland 应用、PipeWire、`wayshim-clipboard-bridge`、Camera 客户端，通过 `AF_UNIX` 与 `/dev/input/*` 与宿主交互。 |
+| **进程 3：Linux 容器** | 容器内 `root` / 用户态 | 运行 `wayshim-wayland-proxy`、Wayland/Xwayland 应用、PipeWire、`wayshim-clipboard-bridge`、Camera 客户端，通过 `AF_UNIX` 与 `/dev/input/*` 与宿主交互。 |
 
 > **关键设计约束**：`wayland_core/`（`libwayland_core.so`）为纯 C11 ABI（[wayland_core.h](../../wayland_core/include/wayland_core.h)）+ C++20 实现，严禁反向依赖 `consumers/` 或引入 `EGL/` 头文件；`CameraServices` 在 RootHost 模式下运行于 **App 进程独立 `epoll` 线程**，不跨 `WayshimRootHost` Binder。
 
@@ -50,7 +50,7 @@
    - **路径 1（Direct Scanout）**：`vk_scanout.cpp` 通过 Android NDK `ASurfaceTransaction` 将满足条件的 Buffer 零拷贝直通提交至 `ASurfaceControl`（`retire_scanout_layer()` 严格在 Wayland 事件循环线程执行）。
    - **路径 2（Vulkan Swapchain 回退与 SHM）**：不满足直通条件或 `wl_shm` 帧由 `vk_renderer.cpp` 经 `VkSwapchainKHR` 渲染至 `ANativeWindow`（`render_shm_frame()` 先 `vkAcquireNextImageKHR` 再上传 `staging_buf`；提交失败走 `recover_unsignaled_fence()` 重建 `img_avail_sems`）。
    - **重要事实**：项目**不使用 EGL**（`wayland_core.h` 中的 `WC_ERR_EGL` 仅为历史状态码命名）。
-   - **部分实现标注 (`PARTIAL`)**：`vk_scanout.cpp` 的 AHB Direct Scanout 已在 Adreno 830 (`OPD2413`) 验证，天玑 Mali / Exynos 设备仍标记为待跨硬件验证。
+   - **部分实现标注 (`PARTIAL`)**：`vk_scanout.cpp` 的 AHB Direct Scanout 已在 Adreno GPU 验证，天玑 Mali / Exynos 设备仍标记为待跨硬件验证。
 
 ---
 
